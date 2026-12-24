@@ -1,0 +1,762 @@
+{
+  "project": "Microcredit Loan Repayment Probability Prediction",
+  "audit": {
+    "raw_rows": 209593,
+    "raw_cols": 36,
+    "dropped_index_col": true,
+    "missing_values_total": 0,
+    "exact_duplicate_rows": 1,
+    "unique_msisdn": 186243,
+    "pcircle_unique": [
+      "UPW"
+    ],
+    "date_min": "2016-06-01",
+    "date_max": "2016-08-21",
+    "label_counts": {
+      "0": 26162,
+      "1": 183431
+    },
+    "label_pct": {
+      "0": 12.48,
+      "1": 87.52
+    },
+    "anomalies": {
+      "aon": {
+        "negative_count": 1539,
+        "extreme_gt_100k": 2089
+      },
+      "daily_decr30": {
+        "negative_count": 1839,
+        "extreme_gt_100k": 0
+      },
+      "daily_decr90": {
+        "negative_count": 1839,
+        "extreme_gt_100k": 0
+      },
+      "rental30": {
+        "negative_count": 5628,
+        "extreme_gt_100k": 0
+      },
+      "rental90": {
+        "negative_count": 5929,
+        "extreme_gt_100k": 0
+      },
+      "last_rech_date_ma": {
+        "negative_count": 1315,
+        "extreme_gt_100k": 1047
+      },
+      "last_rech_date_da": {
+        "negative_count": 14,
+        "extreme_gt_100k": 1047
+      },
+      "last_rech_amt_ma": {
+        "negative_count": 0,
+        "extreme_gt_100k": 0
+      },
+      "fr_ma_rech30": {
+        "negative_count": 0,
+        "extreme_gt_100k": 1047
+      },
+      "fr_ma_rech90": {
+        "negative_count": 0,
+        "extreme_gt_100k": 0
+      },
+      "medianmarechprebal30": {
+        "negative_count": 1646,
+        "extreme_gt_100k": 0
+      },
+      "medianmarechprebal90": {
+        "negative_count": 1730,
+        "extreme_gt_100k": 0
+      },
+      "payback30": {
+        "negative_count": 0,
+        "extreme_gt_100k": 0
+      },
+      "payback90": {
+        "negative_count": 0,
+        "extreme_gt_100k": 0
+      }
+    },
+    "duplicates_removed_for_modeling": 1
+  },
+  "eda": {
+    "monthly_trends": [
+      {
+        "month": 6,
+        "count": 83154,
+        "repayment_rate_pct": 84.05,
+        "default_rate_pct": 15.95
+      },
+      {
+        "month": 7,
+        "count": 85765,
+        "repayment_rate_pct": 84.96,
+        "default_rate_pct": 15.04
+      },
+      {
+        "month": 8,
+        "count": 40674,
+        "repayment_rate_pct": 100.0,
+        "default_rate_pct": 0.0
+      }
+    ],
+    "group_medians": {
+      "aon": {
+        "defaulter_0_median": 399.0,
+        "non_defaulter_1_median": 545.0
+      },
+      "daily_decr30": {
+        "defaulter_0_median": 33.45,
+        "non_defaulter_1_median": 2127.7
+      },
+      "rental30": {
+        "defaulter_0_median": 591.62,
+        "non_defaulter_1_median": 1152.07
+      },
+      "cnt_ma_rech30": {
+        "defaulter_0_median": 1.0,
+        "non_defaulter_1_median": 3.0
+      },
+      "sumamnt_ma_rech30": {
+        "defaulter_0_median": 773.0,
+        "non_defaulter_1_median": 5498.0
+      },
+      "payback30": {
+        "defaulter_0_median": 0.0,
+        "non_defaulter_1_median": 1.5
+      },
+      "cnt_loans30": {
+        "defaulter_0_median": 1.0,
+        "non_defaulter_1_median": 2.0
+      },
+      "amnt_loans30": {
+        "defaulter_0_median": 6.0,
+        "non_defaulter_1_median": 12.0
+      },
+      "last_rech_amt_ma": {
+        "defaulter_0_median": 770.0,
+        "non_defaulter_1_median": 1539.0
+      },
+      "last_rech_date_ma": {
+        "defaulter_0_median": 3.0,
+        "non_defaulter_1_median": 3.0
+      }
+    },
+    "label_correlations": [
+      {
+        "feature": "cnt_ma_rech30",
+        "corr": 0.2373
+      },
+      {
+        "feature": "cnt_ma_rech90",
+        "corr": 0.2364
+      },
+      {
+        "feature": "sumamnt_ma_rech30",
+        "corr": 0.2028
+      },
+      {
+        "feature": "amnt_loans30",
+        "corr": 0.1973
+      },
+      {
+        "feature": "cnt_loans30",
+        "corr": 0.1963
+      },
+      {
+        "feature": "daily_decr30",
+        "corr": 0.1683
+      },
+      {
+        "feature": "daily_decr90",
+        "corr": 0.1662
+      },
+      {
+        "feature": "last_rech_amt_ma",
+        "corr": 0.1318
+      },
+      {
+        "feature": "rental90",
+        "corr": 0.0755
+      },
+      {
+        "feature": "rental30",
+        "corr": 0.0581
+      },
+      {
+        "feature": "payback90",
+        "corr": 0.0492
+      },
+      {
+        "feature": "payback30",
+        "corr": 0.0483
+      },
+      {
+        "feature": "maxamnt_loans30",
+        "corr": 0.0002
+      },
+      {
+        "feature": "aon",
+        "corr": -0.0038
+      }
+    ],
+    "loan_size_breakdown": {
+      "0 (None)": {
+        "count": 3244,
+        "repayment_rate_pct": 100.0
+      },
+      "6 IDR (5+1)": {
+        "count": 179193,
+        "repayment_rate_pct": 86.04
+      },
+      "12 IDR (10+2)": {
+        "count": 26109,
+        "repayment_rate_pct": 96.09
+      },
+      "Other": {
+        "count": 1047,
+        "repayment_rate_pct": 87.68
+      }
+    },
+    "recharge_bucket_breakdown": {
+      "0": {
+        "count": 27979,
+        "repayment_rate_pct": 60.25
+      },
+      "1": {
+        "count": 37238,
+        "repayment_rate_pct": 79.38
+      },
+      "2\u20133": {
+        "count": 56735,
+        "repayment_rate_pct": 91.34
+      },
+      "4\u20136": {
+        "count": 48063,
+        "repayment_rate_pct": 96.31
+      },
+      "7+": {
+        "count": 39578,
+        "repayment_rate_pct": 98.28
+      }
+    },
+    "payback_bucket_breakdown": {
+      "0 (No hist)": {
+        "count": 106712,
+        "repayment_rate_pct": 78.99
+      },
+      "1\u20133d": {
+        "count": 40144,
+        "repayment_rate_pct": 98.61
+      },
+      "4\u20135d": {
+        "count": 26418,
+        "repayment_rate_pct": 97.73
+      },
+      "6\u201310d": {
+        "count": 21695,
+        "repayment_rate_pct": 95.36
+      },
+      ">10d": {
+        "count": 14624,
+        "repayment_rate_pct": 89.18
+      }
+    }
+  },
+  "preprocessing": {
+    "train_rows": 167673,
+    "test_rows": 41919,
+    "final_feature_count": 75,
+    "engineered_features": [
+      "pdate_month",
+      "pdate_day",
+      "pdate_dayofweek",
+      "is_weekend",
+      "is_aon_anomaly",
+      "is_neg_rental30",
+      "is_neg_decr30",
+      "is_neg_prebal30",
+      "is_neg_last_rech_ma",
+      "aon_months",
+      "decr_ratio_30_90",
+      "decr_diff_30_90",
+      "rental_ratio_30_90",
+      "rental_to_decr_30",
+      "avg_ma_rech_amt_30",
+      "avg_ma_rech_amt_90",
+      "ma_rech_cnt_ratio_30_90",
+      "ma_rech_amt_ratio_30_90",
+      "has_ma_rech_30",
+      "has_da_rech_30",
+      "prebal_to_last_rech_30",
+      "rech_drop_30_vs_90",
+      "avg_loan_amt_30",
+      "avg_loan_amt_90",
+      "loan_cnt_ratio_30_90",
+      "loan_amt_ratio_30_90",
+      "loan_to_rech_ratio_30",
+      "loan_to_decr_ratio_30",
+      "payback_diff_30_90",
+      "is_late_payback_30",
+      "is_late_payback_90",
+      "no_payback_hist_30",
+      "total_loans_per_tenure_mo",
+      "recent_rech_intensity",
+      "log_daily_decr30",
+      "log_daily_decr90",
+      "log_rental30",
+      "log_rental90",
+      "log_sumamnt_ma_rech30",
+      "log_sumamnt_ma_rech90",
+      "log_last_rech_amt_ma",
+      "log_medianamnt_ma_rech30",
+      "log_medianamnt_ma_rech90"
+    ],
+    "aon_median_impute": 525.0
+  },
+  "models": {
+    "Logistic Regression": {
+      "best_params": {
+        "C": 5.0
+      },
+      "cv_log_loss_60k": 0.25356,
+      "test_metrics_050": {
+        "threshold": 0.5,
+        "log_loss": 0.25517,
+        "brier_score": 0.07512,
+        "roc_auc": 0.87012,
+        "pr_auc_non_default": 0.97732,
+        "pr_auc_defaulter": 0.58238,
+        "accuracy": 0.90057,
+        "precision_1_nondef": 0.90601,
+        "recall_1_nondef": 0.98899,
+        "f1_1_nondef": 0.94568,
+        "precision_0_default": 0.78419,
+        "recall_0_default": 0.28058,
+        "f1_0_default": 0.41329,
+        "f1_macro": 0.67949,
+        "confusion_matrix": {
+          "TN": 1468,
+          "FP": 3764,
+          "FN": 404,
+          "TP": 36283
+        }
+      },
+      "profit_per_1k_at_050": 510.01
+    },
+    "Decision Tree": {
+      "best_params": {
+        "min_samples_split": 250,
+        "min_samples_leaf": 100,
+        "max_depth": 8
+      },
+      "cv_log_loss_60k": 0.22782,
+      "test_metrics_050": {
+        "threshold": 0.5,
+        "log_loss": 0.221,
+        "brier_score": 0.0657,
+        "roc_auc": 0.90536,
+        "pr_auc_non_default": 0.98267,
+        "pr_auc_defaulter": 0.6572,
+        "accuracy": 0.91193,
+        "precision_1_nondef": 0.93286,
+        "recall_1_nondef": 0.96912,
+        "f1_1_nondef": 0.95064,
+        "precision_0_default": 0.70231,
+        "recall_0_default": 0.51089,
+        "f1_0_default": 0.5915,
+        "f1_macro": 0.77107,
+        "confusion_matrix": {
+          "TN": 2673,
+          "FP": 2559,
+          "FN": 1133,
+          "TP": 35554
+        }
+      },
+      "profit_per_1k_at_050": 636.35
+    },
+    "Random Forest": {
+      "best_params": {
+        "n_estimators": 200,
+        "min_samples_leaf": 10,
+        "max_features": 0.3,
+        "max_depth": 20
+      },
+      "cv_log_loss_60k": 0.20561,
+      "test_metrics_050": {
+        "threshold": 0.5,
+        "log_loss": 0.19464,
+        "brier_score": 0.05767,
+        "roc_auc": 0.93369,
+        "pr_auc_non_default": 0.9892,
+        "pr_auc_defaulter": 0.73896,
+        "accuracy": 0.92285,
+        "precision_1_nondef": 0.93519,
+        "recall_1_nondef": 0.97975,
+        "f1_1_nondef": 0.95695,
+        "precision_0_default": 0.78674,
+        "recall_0_default": 0.52389,
+        "f1_0_default": 0.62896,
+        "f1_macro": 0.79295,
+        "confusion_matrix": {
+          "TN": 2741,
+          "FP": 2491,
+          "FN": 743,
+          "TP": 35944
+        }
+      },
+      "profit_per_1k_at_050": 653.98
+    },
+    "XGBoost Classifier": {
+      "best_params": {
+        "subsample": 0.8,
+        "n_estimators": 350,
+        "min_child_weight": 5,
+        "max_depth": 8,
+        "learning_rate": 0.03,
+        "colsample_bytree": 0.85
+      },
+      "cv_log_loss_60k": 0.19264,
+      "test_metrics_050": {
+        "threshold": 0.5,
+        "log_loss": 0.18628,
+        "brier_score": 0.056,
+        "roc_auc": 0.94097,
+        "pr_auc_non_default": 0.99074,
+        "pr_auc_defaulter": 0.75203,
+        "accuracy": 0.92519,
+        "precision_1_nondef": 0.93994,
+        "recall_1_nondef": 0.97694,
+        "f1_1_nondef": 0.95808,
+        "precision_0_default": 0.77666,
+        "recall_0_default": 0.56231,
+        "f1_0_default": 0.65233,
+        "f1_macro": 0.80521,
+        "confusion_matrix": {
+          "TN": 2942,
+          "FP": 2290,
+          "FN": 846,
+          "TP": 35841
+        }
+      },
+      "profit_per_1k_at_050": 677.4
+    },
+    "LightGBM Classifier": {
+      "best_params": {
+        "subsample": 0.8,
+        "num_leaves": 63,
+        "n_estimators": 250,
+        "min_child_samples": 150,
+        "learning_rate": 0.03,
+        "colsample_bytree": 0.85
+      },
+      "cv_log_loss_60k": 0.19323,
+      "test_metrics_050": {
+        "threshold": 0.5,
+        "log_loss": 0.18692,
+        "brier_score": 0.05615,
+        "roc_auc": 0.94078,
+        "pr_auc_non_default": 0.99071,
+        "pr_auc_defaulter": 0.75101,
+        "accuracy": 0.92459,
+        "precision_1_nondef": 0.93967,
+        "recall_1_nondef": 0.97653,
+        "f1_1_nondef": 0.95775,
+        "precision_0_default": 0.773,
+        "recall_0_default": 0.5604,
+        "f1_0_default": 0.64975,
+        "f1_macro": 0.80375,
+        "confusion_matrix": {
+          "TN": 2932,
+          "FP": 2300,
+          "FN": 861,
+          "TP": 35826
+        }
+      },
+      "profit_per_1k_at_050": 675.83
+    }
+  },
+  "best_model": "XGBoost Classifier",
+  "threshold_analysis": {
+    "profit_approve_all_per_1k": 344.19,
+    "theoretical_breakeven_p": 0.8333,
+    "opt_profit_threshold": 0.81,
+    "opt_profit_per_1k": 768.08,
+    "opt_f1_threshold": 0.61,
+    "best_at_breakeven": {
+      "threshold": 0.8333,
+      "log_loss": 0.18628,
+      "brier_score": 0.056,
+      "roc_auc": 0.94097,
+      "pr_auc_non_default": 0.99074,
+      "pr_auc_defaulter": 0.75203,
+      "accuracy": 0.88025,
+      "precision_1_nondef": 0.9724,
+      "recall_1_nondef": 0.88838,
+      "f1_1_nondef": 0.92849,
+      "precision_0_default": 0.51262,
+      "recall_0_default": 0.8232,
+      "f1_0_default": 0.6318,
+      "f1_macro": 0.78015,
+      "confusion_matrix": {
+        "TN": 4307,
+        "FP": 925,
+        "FN": 4095,
+        "TP": 32592
+      }
+    },
+    "best_at_opt_profit": {
+      "threshold": 0.81,
+      "log_loss": 0.18628,
+      "brier_score": 0.056,
+      "roc_auc": 0.94097,
+      "pr_auc_non_default": 0.99074,
+      "pr_auc_defaulter": 0.75203,
+      "accuracy": 0.89022,
+      "precision_1_nondef": 0.96992,
+      "recall_1_nondef": 0.90255,
+      "f1_1_nondef": 0.93502,
+      "precision_0_default": 0.54049,
+      "recall_0_default": 0.80371,
+      "f1_0_default": 0.64633,
+      "f1_macro": 0.79068,
+      "confusion_matrix": {
+        "TN": 4205,
+        "FP": 1027,
+        "FN": 3575,
+        "TP": 33112
+      }
+    },
+    "best_at_opt_f1": {
+      "threshold": 0.61,
+      "log_loss": 0.18628,
+      "brier_score": 0.056,
+      "roc_auc": 0.94097,
+      "pr_auc_non_default": 0.99074,
+      "pr_auc_defaulter": 0.75203,
+      "accuracy": 0.92183,
+      "precision_1_nondef": 0.94954,
+      "recall_1_nondef": 0.96178,
+      "f1_1_nondef": 0.95562,
+      "precision_0_default": 0.7054,
+      "recall_0_default": 0.64163,
+      "f1_0_default": 0.672,
+      "f1_macro": 0.81381,
+      "confusion_matrix": {
+        "TN": 3357,
+        "FP": 1875,
+        "FN": 1402,
+        "TP": 35285
+      }
+    }
+  },
+  "risk_tiers": [
+    {
+      "tier": "Very High Risk (<0.50)",
+      "count": 3788,
+      "share_pct": 9.04,
+      "avg_pred_prob": 0.2412,
+      "actual_default_rate_pct": 77.67,
+      "net_profit_idr": -13968.0
+    },
+    {
+      "tier": "High Risk (0.50\u20130.70)",
+      "count": 1936,
+      "share_pct": 4.62,
+      "avg_pred_prob": 0.6074,
+      "actual_default_rate_pct": 38.58,
+      "net_profit_idr": -2703.0
+    },
+    {
+      "tier": "Medium Risk (0.70\u20130.83)",
+      "count": 2677,
+      "share_pct": 6.39,
+      "avg_pred_prob": 0.7743,
+      "actual_default_rate_pct": 23.09,
+      "net_profit_idr": -1083.0
+    },
+    {
+      "tier": "Low Risk (0.83\u20130.92)",
+      "count": 3973,
+      "share_pct": 9.48,
+      "avg_pred_prob": 0.8829,
+      "actual_default_rate_pct": 12.56,
+      "net_profit_idr": 1007.0
+    },
+    {
+      "tier": "Prime (\u22650.92)",
+      "count": 29545,
+      "share_pct": 70.48,
+      "avg_pred_prob": 0.9837,
+      "actual_default_rate_pct": 1.44,
+      "net_profit_idr": 31175.0
+    }
+  ],
+  "top_tree_features": [
+    {
+      "feature": "cnt_ma_rech90",
+      "importance": 0.3645210266113281
+    },
+    {
+      "feature": "daily_decr90",
+      "importance": 0.0749630406498909
+    },
+    {
+      "feature": "pdate_month",
+      "importance": 0.06769923865795135
+    },
+    {
+      "feature": "no_payback_hist_30",
+      "importance": 0.05024837702512741
+    },
+    {
+      "feature": "sumamnt_ma_rech90",
+      "importance": 0.044524166733026505
+    },
+    {
+      "feature": "log_daily_decr30",
+      "importance": 0.01925678923726082
+    },
+    {
+      "feature": "log_daily_decr90",
+      "importance": 0.018209950998425484
+    },
+    {
+      "feature": "pdate_day",
+      "importance": 0.0166302602738142
+    },
+    {
+      "feature": "loan_to_decr_ratio_30",
+      "importance": 0.015385047532618046
+    },
+    {
+      "feature": "is_late_payback_90",
+      "importance": 0.014600886963307858
+    },
+    {
+      "feature": "daily_decr30",
+      "importance": 0.013904831372201443
+    },
+    {
+      "feature": "cnt_loans30",
+      "importance": 0.012677397578954697
+    },
+    {
+      "feature": "recent_rech_intensity",
+      "importance": 0.01238255575299263
+    },
+    {
+      "feature": "payback90",
+      "importance": 0.01089855469763279
+    },
+    {
+      "feature": "cnt_loans90",
+      "importance": 0.010771713219583035
+    },
+    {
+      "feature": "maxamnt_loans90",
+      "importance": 0.009721636772155762
+    },
+    {
+      "feature": "log_sumamnt_ma_rech90",
+      "importance": 0.008830961771309376
+    },
+    {
+      "feature": "decr_diff_30_90",
+      "importance": 0.008653278462588787
+    },
+    {
+      "feature": "decr_ratio_30_90",
+      "importance": 0.00842595286667347
+    },
+    {
+      "feature": "is_late_payback_30",
+      "importance": 0.008039777167141438
+    }
+  ],
+  "top_lr_positive": [
+    {
+      "feature": "log_sumamnt_ma_rech30",
+      "coef": 1.57999
+    },
+    {
+      "feature": "daily_decr90",
+      "coef": 1.36697
+    },
+    {
+      "feature": "recent_rech_intensity",
+      "coef": 0.97034
+    },
+    {
+      "feature": "cnt_ma_rech90",
+      "coef": 0.84685
+    },
+    {
+      "feature": "rental90",
+      "coef": 0.71275
+    },
+    {
+      "feature": "avg_loan_amt_30",
+      "coef": 0.6219
+    },
+    {
+      "feature": "log_sumamnt_ma_rech90",
+      "coef": 0.56633
+    },
+    {
+      "feature": "pdate_month",
+      "coef": 0.54053
+    },
+    {
+      "feature": "log_last_rech_amt_ma",
+      "coef": 0.51381
+    },
+    {
+      "feature": "loan_to_rech_ratio_30",
+      "coef": 0.48252
+    }
+  ],
+  "top_lr_negative": [
+    {
+      "feature": "decr_diff_30_90",
+      "coef": -5.41319
+    },
+    {
+      "feature": "cnt_ma_rech30",
+      "coef": -1.2528
+    },
+    {
+      "feature": "amnt_loans90",
+      "coef": -1.10499
+    },
+    {
+      "feature": "log_medianamnt_ma_rech90",
+      "coef": -1.06586
+    },
+    {
+      "feature": "loan_to_decr_ratio_30",
+      "coef": -1.02366
+    },
+    {
+      "feature": "log_daily_decr90",
+      "coef": -0.91984
+    },
+    {
+      "feature": "rental30",
+      "coef": -0.82343
+    },
+    {
+      "feature": "no_payback_hist_30",
+      "coef": -0.53813
+    },
+    {
+      "feature": "log_daily_decr30",
+      "coef": -0.48914
+    },
+    {
+      "feature": "maxamnt_loans90",
+      "coef": -0.45987
+    }
+  ]
+}

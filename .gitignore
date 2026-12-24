@@ -1,0 +1,15 @@
+# Python & virtual environment
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Large model binaries & compressed archives
+outputs/*.joblib
+data/*.rar
+data/*.zip
+data/Data file.csv
+
+# OS files
+.DS_Store
+Thumbs.db
