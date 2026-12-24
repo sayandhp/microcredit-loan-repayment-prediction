@@ -1,9 +1,9 @@
 """
-Generates cohesive 11-section Microcredit Loan Repayment Project Reports in:
+Generates 11-section Microcredit Loan Repayment reports in:
   - report/Microcredit_Loan_Project_Report.md
   - report/Microcredit_Loan_Project_Report.docx
   - report/Microcredit_Loan_Project_Report.pdf
-All numbers are loaded dynamically from outputs/metrics.json and outputs/model_comparison.csv.
+Reads all numbers from outputs/metrics.json and recomputes threshold profits directly.
 """
 
 from __future__ import annotations
@@ -11,6 +11,10 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import train_test_split
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ROOT_DIR = BASE_DIR.parent
@@ -34,30 +38,26 @@ def build_report_spec(m: dict) -> dict:
     bm = best["test_metrics_050"]
     ta = m["threshold_analysis"]
 
-    # Sort models by test Log Loss (primary calibration metric)
     ordered_models = sorted(models.items(), key=lambda kv: kv[1]["test_metrics_050"]["log_loss"])
 
-    # Anomaly table rows
     anom_rows = [
         [col, f"{vals['negative_count']:,}", f"{vals['extreme_gt_100k']:,}",
-         "Flagged + imputed with train median (aon)" if col == "aon" else "Flagged + clipped to 0.1–99.9th train pct"]
+         "Flagged + replaced with train median" if col == "aon" else "Flagged + clipped to 0.1–99.9th train pct"]
         for col, vals in audit["anomalies"].items()
         if vals["negative_count"] > 0 or vals["extreme_gt_100k"] > 0
     ]
 
-    # Hyperparameter table rows
     hp_rows = [
         [name, ", ".join(f"{k}={v}" for k, v in res["best_params"].items()),
          f"{res['cv_log_loss_60k']:.5f}"]
         for name, res in ordered_models
     ]
 
-    # Full Evaluation metrics table rows
     eval_rows = []
     for name, res in ordered_models:
         tm = res["test_metrics_050"]
         eval_rows.append([
-            f"{name} ★" if name == best_name else name,
+            f"{name} (best)" if name == best_name else name,
             f"{tm['log_loss']:.4f}",
             f"{tm['brier_score']:.4f}",
             f"{tm['roc_auc']:.4f}",
@@ -70,7 +70,6 @@ def build_report_spec(m: dict) -> dict:
             f"{tm['f1_macro']:.4f}",
         ])
 
-    # Threshold comparison rows
     def _thr_row(label, d, profit_val):
         cm = d["confusion_matrix"]
         return [
@@ -84,10 +83,7 @@ def build_report_spec(m: dict) -> dict:
             f"{profit_val:+.1f} IDR",
         ]
 
-    # Compute exact profits at every operating point from raw test split & predictions
-    import pandas as pd
-    import numpy as np
-    from sklearn.model_selection import train_test_split
+    # Exact profit numbers at each cutoff from the saved test split & predictions
     df_p = pd.read_csv(OUT_DIR / "test_predictions_probabilities.csv")
     df_raw_p = pd.read_csv(BASE_DIR / "data" / "Data file.csv")
     if df_raw_p.columns[0].startswith("Unnamed") or df_raw_p.columns[0] == "":
@@ -119,7 +115,6 @@ def build_report_spec(m: dict) -> dict:
         _thr_row("Break-Even p* = 5/6", b_be, p_be),
     ]
 
-    # Risk tier rows
     tier_rows = [
         [t["tier"], f"{t['count']:,}", f"{t['share_pct']:.1f}%",
          f"{t['avg_pred_prob']*100:.2f}%", f"{t['actual_default_rate_pct']:.2f}%",
@@ -127,16 +122,12 @@ def build_report_spec(m: dict) -> dict:
         for t in m["risk_tiers"]
     ]
 
-    # Feature importance rows (fractional gain importance summing to 1.0)
     tree_rows = [[r["feature"], f"{r['importance']:.4f}"] for r in m["top_tree_features"][:14]]
-    lr_pos_rows = [[r["feature"], f"+{r['coef']:.4f}", "Higher repayment probability"] for r in m["top_lr_positive"][:8]]
-    lr_neg_rows = [[r["feature"], f"{r['coef']:.4f}", "Higher default risk"] for r in m["top_lr_negative"][:8]]
+    lr_pos_rows = [[r["feature"], f"+{r['coef']:.4f}"] for r in m["top_lr_positive"][:8]]
+    lr_neg_rows = [[r["feature"], f"{r['coef']:.4f}"] for r in m["top_lr_negative"][:8]]
 
-    # Payback bucket text
     pb_bd = eda["payback_bucket_breakdown"]
     pb_summary = ", ".join(f"{k}: {v['repayment_rate_pct']:.1f}%" for k, v in pb_bd.items())
-
-    # Profit improvement calculation
     profit_gain = ta["opt_profit_per_1k"] - ta["profit_approve_all_per_1k"]
 
     sections = [
@@ -147,37 +138,33 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        "Microfinance Institutions (MFIs) extend critical short-term financial services to low-income "
-                        "and unbanked populations who lack conventional credit histories or collateral. Globally, the "
-                        "microfinance industry represents roughly <b>$70 billion in outstanding loans</b> serving over "
-                        "<b>200 million clients</b>. Partnering with telecommunications providers to deliver <b>Mobile "
-                        "Financial Services (MFS)</b> lowers distribution costs dramatically compared with traditional "
-                        "high-touch lending while giving subscribers instant access to credit in moments of need."
+                        "Microfinance institutions (MFIs) lend small amounts to low-income borrowers who don't have bank "
+                        "collateral or formal credit scores. Globally the sector holds roughly <b>$70 billion in loans</b> "
+                        "across <b>200 million clients</b>. Delivering those loans through mobile telecom accounts is much "
+                        "cheaper than running physical branches, and subscribers can get credit right when they run short."
                     ),
                 },
                 {
                     "type": "p",
                     "text": (
-                        "In this engagement, a fixed wireless telecommunications budget operator is collaborating with an "
-                        "MFI to issue <b>5-day microcredit advances on mobile balances</b> in Indonesian Rupiah (IDR). "
-                        "Because credit margins are thin relative to principal losses, accurate machine learning-driven "
-                        "probability scoring is vital to sustain profitability, curb default rates, and expand credit "
-                        "responsibly to underserved subscribers."
+                        "In this project, a fixed wireless budget telecom provider partners with an MFI to issue "
+                        "<b>5-day microcredit advances on mobile balances</b> in Indonesian Rupiah (IDR). Because a single "
+                        "default wipes out the profit from five repaid loans, predicting repayment probability accurately "
+                        "matters far more than just scoring overall accuracy."
                     ),
                 },
                 {
                     "type": "callout",
-                    "title": "Executive Summary",
+                    "title": "Quick Summary",
                     "text": (
-                        f"Using <b>{audit['raw_rows']:,}</b> historical telecom microcredit transactions (<b>{prep['final_feature_count']}</b> "
-                        f"engineered features after leakage-safe preprocessing), five classification algorithms were tuned and "
-                        f"evaluated. <b>{best_name}</b> achieved the lowest test <b>Log Loss of {bm['log_loss']:.4f}</b> and "
-                        f"strongest <b>ROC-AUC of {bm['roc_auc']:.4f}</b> (PR-AUC for defaulters: "
-                        f"<b>{bm['pr_auc_defaulter']:.4f}</b>). Applying the exact 5:1 loss-to-profit loan economics, moving "
-                        f"from an approve-all policy (<b>{ta['profit_approve_all_per_1k']:+.1f} IDR / 1k apps</b>) to a "
-                        f"probability-gated approval cutoff of <b>p ≥ {ta['opt_profit_threshold']:.2f}</b> lifts expected net "
-                        f"profit to <b>{ta['opt_profit_per_1k']:+.1f} IDR / 1k apps</b> "
-                        f"(<b>{profit_gain:+.1f} IDR improvement per 1,000 applications</b>)."
+                        f"I audited <b>{audit['raw_rows']:,}</b> loan records, built <b>{prep['final_feature_count']}</b> "
+                        f"leakage-safe features, and tuned five classifiers. <b>{best_name}</b> got the best test "
+                        f"<b>Log Loss ({bm['log_loss']:.4f})</b> and <b>ROC-AUC ({bm['roc_auc']:.4f})</b>, with "
+                        f"defaulter PR-AUC of <b>{bm['pr_auc_defaulter']:.4f}</b>. Applying the 5:1 loan payoff math, "
+                        f"filtering approvals at <b>p ≥ {ta['opt_profit_threshold']:.2f}</b> lifts expected net profit from "
+                        f"<b>{ta['profit_approve_all_per_1k']:+.1f} IDR</b> (approve everyone) to "
+                        f"<b>{ta['opt_profit_per_1k']:+.1f} IDR per 1,000 applications</b> "
+                        f"(a <b>{profit_gain:+.1f} IDR/1k</b> jump)."
                     ),
                 },
             ],
@@ -189,31 +176,29 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        "The telecom–MFI partnership provides microcredit under two simple terms in Indonesian Rupiah (IDR): "
-                        "a <b>5 IDR loan</b> requires a <b>6 IDR payback</b> (+1 profit if repaid, −5 loss if defaulted), "
-                        "and a <b>10 IDR loan</b> requires a <b>12 IDR payback</b> (+2 profit if repaid, −10 loss if defaulted). "
-                        "Any loan not repaid within <b>5 days of issuance</b> is classified as a <b>default (Label = 0)</b>, "
-                        "whereas timely repayment is labeled <b>Non-defaulter (Label = 1)</b>."
+                        "The loan rules are fixed in Indonesian Rupiah (IDR). A <b>5 IDR loan</b> must be paid back at "
+                        "<b>6 IDR</b> (+1 profit if repaid, −5 loss if defaulted). A <b>10 IDR loan</b> must be paid back "
+                        "at <b>12 IDR</b> (+2 profit if repaid, −10 loss if defaulted). Repaying within <b>5 days</b> gives "
+                        "<b>label = 1</b> (non-defaulter); missing that window gives <b>label = 0</b> (defaulter)."
                     ),
                 },
                 {
                     "type": "p",
                     "text": (
-                        "Notice the severe <b>asymmetry of payoffs</b>: every single default wipes out the fee income of "
-                        "<b>five repaid loans</b>! Mathematically, the break-even repayment probability is "
-                        "<b>p* = Loss / (Profit + Loss) = 5 / (1 + 5) = 0.8333 (83.33%)</b>. This makes well-calibrated "
-                        "<b>probability estimation</b>—not merely hard 0/1 classification at 0.50—essential for lending decisions."
+                        "That 5:1 loss-to-profit ratio sets the exact break-even repayment probability: "
+                        "<b>p* = Loss / (Profit + Loss) = 5 / 6 = 0.8333 (83.33%)</b>. If a model outputs a well-calibrated "
+                        "probability, lending decisions follow directly from expected value instead of blindly cutting at 0.50."
                     ),
                 },
-                {"type": "h3", "text": "Project Objectives"},
+                {"type": "h3", "text": "Goals"},
                 {
                     "type": "bullets",
                     "items": [
-                        "<b>Repayment Probability Prediction:</b> Predict calibrated probabilities P(Label = 1 | X) indicating whether each loan transaction will be repaid within 5 days.",
-                        "<b>Robust Feature Discovery:</b> Extract unique behavioral patterns across recharge velocity, account balance, daily spending, credit burden, tenure, and past payback speed.",
-                        "<b>Multi-Model Benchmarking & Tuning:</b> Train and tune 4–5 distinct model families, optimizing probability calibration (Log Loss) and ranking quality (ROC-AUC, PR-AUC).",
-                        "<b>Comprehensive Metric Evaluation:</b> Report <b>Log Loss, Brier Score, ROC-AUC, PR-AUC, Precision, Recall, F1-Score, and Accuracy</b> across both Non-Defaulter (1) and Defaulter (0) classes.",
-                        "<b>Economic Threshold Optimization:</b> Translate calibrated probabilities into actionable risk tiers and profit-maximizing approval thresholds tied directly to IDR payoff economics.",
+                        "Predict calibrated repayment probabilities P(label = 1 | X) for every loan transaction.",
+                        "Engineer behavioral features from 30-day and 90-day recharge, spend, balance, and payback logs.",
+                        "Train and tune 4–5 distinct classifiers using Log Loss so probabilities stay honest.",
+                        "Evaluate Log Loss, Brier Score, ROC-AUC, PR-AUC (for defaulters), Precision, Recall, F1, and Accuracy.",
+                        "Map predicted probabilities to risk tiers and profit-maximizing approval cutoffs in IDR.",
                     ],
                 },
             ],
@@ -225,46 +210,46 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        f"The client database extract (<b>Data file.csv</b>, accompanied by <b>Data_Description.xlsx</b>) "
-                        f"contains <b>{audit['raw_rows']:,} loan transactions</b> across <b>{audit['raw_cols']} original columns</b> "
-                        f"spanning <b>{audit['date_min']}</b> to <b>{audit['date_max']}</b>. The dataset covers "
-                        f"<b>{audit['unique_msisdn']:,} unique mobile subscribers (msisdn)</b> in a single telecom circle "
-                        f"(<b>pcircle = {audit['pcircle_unique']}</b>). Notably, the official data dictionary explicitly flags "
-                        "uncertainty in the definitions of four fields (<i>rental30, rental90, fr_ma_rech30, fr_ma_rech90</i>), "
-                        "which we treat cautiously as empirical behavioral signals."
+                        f"<b>Data file.csv</b> (documented in <b>Data_Description.xlsx</b>) holds "
+                        f"<b>{audit['raw_rows']:,} loan transactions</b> and <b>{audit['raw_cols']} columns</b> between "
+                        f"<b>{audit['date_min']}</b> and <b>{audit['date_max']}</b>. There are "
+                        f"<b>{audit['unique_msisdn']:,} unique mobile numbers (msisdn)</b>, all inside one telecom circle "
+                        f"(<b>pcircle = {audit['pcircle_unique']}</b>). Note that the Excel data dictionary itself flags "
+                        "uncertain wording for four columns (<i>rental30, rental90, fr_ma_rech30, fr_ma_rech90</i>), so I "
+                        "treat them purely as observed numeric signals rather than trusting the labels blindly."
                     ),
                 },
-                {"type": "h3", "text": "Data Quality Audit & Anomalies Found"},
+                {"type": "h3", "text": "Data Quality Audit"},
                 {
                     "type": "p",
                     "text": (
-                        f"Initial inspection revealed <b>{audit['missing_values_total']} explicit NaN values</b>, "
-                        f"<b>{audit['duplicates_removed_for_modeling']} exact duplicate row(s)</b> (dropped prior to splitting), "
-                        f"and an exported row-index column (removed). However, <b>numeric sentinel corruptions and negative "
-                        "values</b> were prevalent across several features—most notably <b>aon</b> (age on network containing "
-                        "values > 100,000 days and negative values), <b>last_rech_date_ma/da</b>, and <b>fr_ma_rech30/90</b>."
+                        f"There are <b>{audit['missing_values_total']} explicit NaN cells</b>, "
+                        f"<b>{audit['duplicates_removed_for_modeling']} exact duplicate row</b> (dropped), and one exported "
+                        "index column (dropped). Even with zero NaNs, several numeric columns contain negative values and "
+                        "huge sentinel spikes—for example <b>aon</b> (age on network) has values over 100,000 days plus "
+                        "negative entries, and <b>last_rech_date_ma/da</b> and <b>fr_ma_rech30</b> show similar corruptions."
                     ),
                 },
                 {
                     "type": "table",
-                    "caption": "Table 3.1 — Detected Negative and Extreme Sentinel Anomalies & Cleaning Action",
-                    "headers": ["Feature", "Negative Count", "Extreme (>100k)", "Leakage-Safe Treatment"],
+                    "caption": "Table 3.1 — Negative and Extreme Sentinel (>100k) Values Found and Cleaned",
+                    "headers": ["Feature", "Negative Count", "Extreme (>100k)", "Cleaning Rule"],
                     "rows": anom_rows,
                     "col_widths": [1.8, 1.0, 1.1, 2.5],
                 },
                 {
                     "type": "figure",
                     "path": FIG_DIR / "06_anomaly_audit.png",
-                    "caption": "Figure 3.1 — Count of negative and extreme sentinel (>100,000) values detected during data auditing.",
+                    "caption": "Figure 3.1 — Counts of negative and sentinel (>100,000) values across numeric columns.",
                     "width_in": 6.4,
                 },
-                {"type": "h3", "text": "Leakage-Safe Split & Preprocessing Pipeline"},
+                {"type": "h3", "text": "Split First, Clean Second"},
                 {
                     "type": "bullets",
                     "items": [
-                        f"<b>Stratified Split First:</b> Data was partitioned 80/20 (<b>{prep['train_rows']:,} train</b> / <b>{prep['test_rows']:,} test</b>) stratified on <b>label</b> BEFORE computing medians, clipping bounds, or scalers.",
-                        "<b>Identifier & Constant Removal:</b> <b>msisdn</b> (subscriber phone hash) and <b>pcircle</b> (constant 'UPW') were excluded from model inputs to prevent memorization and zero-variance noise.",
-                        f"<b>Preserve Signal Before Cleaning:</b> Binary anomaly indicator flags (e.g., <i>is_aon_anomaly, is_neg_rental30, is_neg_prebal30</i>) were created before replacing corrupt <b>aon</b> values with the training median (<b>{prep['aon_median_impute']:.0f} days</b>) and clipping extreme tails to the 0.1st–99.9th training percentiles.",
+                        f"Split the data 80/20 stratified on <b>label</b> first (<b>{prep['train_rows']:,} train</b> / <b>{prep['test_rows']:,} test</b>) before calculating any medians, clipping percentiles, or scalers.",
+                        "Dropped <b>msisdn</b> (subscriber ID) and <b>pcircle</b> (constant 'UPW') so models don't memorize phone numbers or keep zero-variance noise.",
+                        f"Created binary anomaly flags (<i>is_aon_anomaly, is_neg_rental30, is_neg_decr30, is_neg_prebal30, is_neg_last_rech_ma</i>) before replacing bad <b>aon</b> values with the training median (<b>{prep['aon_median_impute']:.0f} days</b>) and clipping tails to the 0.1st–99.9th training percentiles.",
                     ],
                 },
             ],
@@ -273,84 +258,85 @@ def build_report_spec(m: dict) -> dict:
             "number": 4,
             "title": "Exploratory Data Analysis (EDA)",
             "blocks": [
-                {"type": "h3", "text": "Class Imbalance Analysis"},
+                {"type": "h3", "text": "Class Balance"},
                 {
                     "type": "p",
                     "text": (
-                        f"The target exhibits substantial class imbalance (~7:1): <b>{audit['label_counts']['1']:,} loans "
-                        f"({audit['label_pct']['1']:.2f}%)</b> were repaid on time (<b>Non-defaulter, Label = 1</b>), while "
-                        f"<b>{audit['label_counts']['0']:,} loans ({audit['label_pct']['0']:.2f}%)</b> defaulted "
-                        f"(<b>Defaulter, Label = 0</b>). Under a 12.4%+ default rate and 5:1 loss-to-profit ratio, "
-                        "<b>naive accuracy is misleading</b> (always predicting '1' yields ~87.6% accuracy while losing massive "
-                        "money on defaults)."
+                        f"The target is imbalanced about 7:1: <b>{audit['label_counts']['1']:,} rows "
+                        f"({audit['label_pct']['1']:.2f}%)</b> repaid on time (<b>label = 1</b>) and "
+                        f"<b>{audit['label_counts']['0']:,} rows ({audit['label_pct']['0']:.2f}%)</b> defaulted "
+                        f"(<b>label = 0</b>). A dummy model that predicts '1' every time gets 87.52% accuracy while "
+                        "approving every single default, so accuracy alone is useless here."
                     ),
                 },
                 {
                     "type": "figure",
                     "path": FIG_DIR / "01_target_distribution.png",
-                    "caption": "Figure 4.1 — Target class distribution showing ~7:1 imbalance between Non-Defaulters (1) and Defaulters (0).",
+                    "caption": "Figure 4.1 — Target class counts and percentages (~7:1 imbalance).",
                     "width_in": 6.4,
                 },
-                {"type": "h3", "text": "Temporal Patterns & Critical August 2016 Label Anomaly"},
+                {"type": "h3", "text": "Monthly Breakdown & August 2016 Label Anomaly"},
                 {
                     "type": "p",
                     "text": (
-                        "Loan origination spans three summer 2016 months: <b>June (83,154 loans, 15.95% default)</b>, "
-                        "<b>July (85,765 loans, 15.04% default)</b>, and <b>August (40,674 loans, 0.00% observed default!)</b>. "
-                        "Flagging this anomaly is a crucial data-auditing finding: the complete absence of defaults in August "
-                        "2016 strongly indicates either a data-extraction/right-censoring cutoff (loans not yet matured or "
-                        "default tags not yet populated) or upstream sampling bias. In production, the model should be "
-                        "audited with <b>pdate_month excluded</b> and validated on matured June–July cohorts (see Section 11)."
+                        "Transactions span June through August 2016, and the monthly default rates look strange: "
+                        "<b>June has 83,154 loans (15.95% default)</b>, <b>July has 85,765 loans (15.04% default)</b>, "
+                        "and <b>August has 40,674 loans (0.00% default—100% repaid)</b>. Zero defaults across 40k loans "
+                        "almost certainly points to right-censoring or an upstream extraction cutoff where August default "
+                        "flags weren't populated yet. I kept <b>pdate_month</b> in this baseline run to stay faithful to the "
+                        "raw extract, but Section 11 flags dropping it and re-testing strictly on matured June–July cohorts "
+                        "before any real deployment."
                     ),
                 },
                 {
                     "type": "figure",
                     "path": FIG_DIR / "02_temporal_trends.png",
-                    "caption": "Figure 4.2 — Loan transaction volume and observed default rate by month, day of week, and day of month.",
+                    "caption": "Figure 4.2 — Loan volume and observed default rate by month, day of week, and day of month.",
                     "width_in": 6.8,
                 },
-                {"type": "h3", "text": "Behavioral Separation Between Defaulters & Non-Defaulters"},
+                {"type": "h3", "text": "Behavioral Differences"},
                 {
                     "type": "p",
                     "text": (
-                        f"Comparing medians highlights sharp behavioral contrast: Non-defaulters (Label 1) spend dramatically "
-                        f"more daily (<b>daily_decr30</b> median: <b>{eda['group_medians']['daily_decr30']['non_defaulter_1_median']:,.1f}</b> "
-                        f"vs. <b>{eda['group_medians']['daily_decr30']['defaulter_0_median']:,.1f}</b> for defaulters), maintain "
-                        f"higher balances (<b>rental30</b> median: <b>{eda['group_medians']['rental30']['non_defaulter_1_median']:,.1f}</b> "
-                        f"vs. <b>{eda['group_medians']['rental30']['defaulter_0_median']:,.1f}</b>), recharge more frequently "
-                        f"(<b>cnt_ma_rech30</b> median: <b>{eda['group_medians']['cnt_ma_rech30']['non_defaulter_1_median']:.0f}</b> "
-                        f"vs. <b>{eda['group_medians']['cnt_ma_rech30']['defaulter_0_median']:.0f}</b>), and carry substantially "
-                        f"higher total recharge volume (<b>sumamnt_ma_rech30</b> median: "
+                        f"Repayers and defaulters separate cleanly on basic usage medians. Repayers (label 1) have a median "
+                        f"<b>daily_decr30</b> of <b>{eda['group_medians']['daily_decr30']['non_defaulter_1_median']:,.1f}</b> "
+                        f"vs. <b>{eda['group_medians']['daily_decr30']['defaulter_0_median']:,.1f}</b> for defaulters. "
+                        f"Their median <b>rental30</b> balance is "
+                        f"<b>{eda['group_medians']['rental30']['non_defaulter_1_median']:,.1f}</b> vs. "
+                        f"<b>{eda['group_medians']['rental30']['defaulter_0_median']:,.1f}</b>. "
+                        f"Median <b>cnt_ma_rech30</b> is <b>{eda['group_medians']['cnt_ma_rech30']['non_defaulter_1_median']:.0f}</b> "
+                        f"vs. <b>{eda['group_medians']['cnt_ma_rech30']['defaulter_0_median']:.0f}</b>, and median "
+                        f"<b>sumamnt_ma_rech30</b> is "
                         f"<b>{eda['group_medians']['sumamnt_ma_rech30']['non_defaulter_1_median']:,.0f}</b> vs. "
-                        f"<b>{eda['group_medians']['sumamnt_ma_rech30']['defaulter_0_median']:,.0f}</b>)."
+                        f"<b>{eda['group_medians']['sumamnt_ma_rech30']['defaulter_0_median']:,.0f}</b>."
                     ),
                 },
                 {
                     "type": "figure",
                     "path": FIG_DIR / "03_key_feature_distributions.png",
-                    "caption": "Figure 4.3 — Distribution comparison (outliers hidden for clarity) of six core behavioral features by repayment outcome.",
+                    "caption": "Figure 4.3 — Boxplots of six core behavioral features split by repayment outcome (fliers hidden).",
                     "width_in": 6.7,
                 },
                 {
                     "type": "figure",
                     "path": FIG_DIR / "04_correlation_heatmap.png",
-                    "caption": "Figure 4.4 — Correlation heatmap of core numeric telecom/loan variables with target repayment label.",
+                    "caption": "Figure 4.4 — Pairwise correlation matrix across core numeric columns and target label.",
                     "width_in": 6.2,
                 },
-                {"type": "h3", "text": "Loan Size, Recharge Activity & Past Payback Insights"},
+                {"type": "h3", "text": "Loan Size, Recharge Activity, and Past Payback"},
                 {
                     "type": "p",
                     "text": (
-                        f"Subgroup slicing uncovers clear credit signals: subscribers with <b>zero main-account recharges "
-                        "in the last 30 days</b> exhibit markedly higher default rates than active 4–6+ recharge users. "
-                        f"Likewise, historical repayment speed strongly stratifies risk ({pb_summary}), validating "
-                        "past delinquency indicators as powerful predictors."
+                        "Subscribers with zero main-account recharges in the past 30 days default far more often than those "
+                        "recharging 4+ times. Past payback speed splits risk just as sharply "
+                        f"({pb_summary})—users with no prior payback history sit at much higher risk than users who have "
+                        "already repaid a loan within 1–5 days."
                     ),
                 },
                 {
                     "type": "figure",
                     "path": FIG_DIR / "05_loan_size_and_payback_patterns.png",
-                    "caption": "Figure 4.5 — Repayment rate segmented by max loan size (30d), recharge count (30d), and historical payback speed.",
+                    "caption": "Figure 4.5 — Repayment rates by max loan size (30d), recharge count (30d), and payback speed.",
                     "width_in": 6.8,
                 },
             ],
@@ -362,22 +348,22 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        f"To uncover unique behavioral patterns beyond raw 30-day and 90-day counters, "
-                        f"<b>{len(prep['engineered_features'])} engineered features</b> were constructed (raising the model "
-                        f"input space to <b>{prep['final_feature_count']} features</b>), organized across six domain hypotheses:"
+                        f"The raw table has 30-day and 90-day counters side by side, which naturally suggest ratios and "
+                        f"differences. I added <b>{len(prep['engineered_features'])} features</b> (bringing the final matrix "
+                        f"to <b>{prep['final_feature_count']} columns</b>) in <b>src/eda_and_modeling.py</b>."
                     ),
                 },
                 {
                     "type": "table",
-                    "caption": "Table 5.1 — Engineered Feature Families and Credit-Risk Hypothesis",
-                    "headers": ["Category", "Key Features Created", "Credit-Risk Hypothesis"],
+                    "caption": "Table 5.1 — Engineered Feature Groups",
+                    "headers": ["Group", "Features", "What It Captures"],
                     "rows": [
-                        ["Temporal Signals", "pdate_month, pdate_day, pdate_dayofweek, is_weekend", "Captures month-end liquidity crunches, payday cycles, and weekend spending shifts."],
-                        ["Spending & Balance Momentum", "decr_ratio_30_90, decr_diff_30_90, rental_ratio_30_90, rental_to_decr_30", "Measures whether a subscriber's recent usage/balance is accelerating or deteriorating relative to their 90-day baseline."],
-                        ["Recharge Velocity & Intensity", "avg_ma_rech_amt_30/90, ma_rech_cnt_ratio_30_90, ma_rech_amt_ratio_30_90, rech_drop_30_vs_90, recent_rech_intensity, prebal_to_last_rech_30", "Identifies cash-flow drops or sudden top-up disengagement immediately preceding default."],
-                        ["Credit Burden & Discipline", "avg_loan_amt_30/90, loan_to_rech_ratio_30, loan_to_decr_ratio_30, total_loans_per_tenure_mo, payback_diff_30_90, is_late_payback_30/90, no_payback_hist_30", "Quantifies debt relative to actual recharge capacity, repeat borrowing intensity, and past 5-day delinquency breaches."],
-                        ["Anomaly & Activity Flags", "is_aon_anomaly, is_neg_rental30, is_neg_decr30, is_neg_prebal30, is_neg_last_rech_ma, has_ma_rech_30, has_da_rech_30, aon_months", "Preserves potential billing/data-system stress signatures before tail clipping."],
-                        ["Log1p Stabilization", "log_daily_decr30/90, log_rental30/90, log_sumamnt_ma_rech30/90, log_last_rech_amt_ma, log_medianamnt_ma_rech30/90", "Compresses extreme heavy-tailed Rupiah amounts so linear and regularized models learn smooth log-odds relationships."],
+                        ["Calendar", "pdate_month, pdate_day, pdate_dayofweek, is_weekend", "Day-of-month and weekend patterns around payday and top-up timing."],
+                        ["Spend & Balance Trend", "decr_ratio_30_90, decr_diff_30_90, rental_ratio_30_90, rental_to_decr_30", "Checks whether recent 30d usage or balance is dropping relative to the 90d baseline."],
+                        ["Recharge Pace", "avg_ma_rech_amt_30/90, ma_rech_cnt_ratio_30_90, ma_rech_amt_ratio_30_90, rech_drop_30_vs_90, recent_rech_intensity, prebal_to_last_rech_30", "Spots falling top-up amounts or fading recharge frequency before default."],
+                        ["Debt & Payback", "avg_loan_amt_30/90, loan_to_rech_ratio_30, loan_to_decr_ratio_30, total_loans_per_tenure_mo, payback_diff_30_90, is_late_payback_30/90, no_payback_hist_30", "Compares borrowed total against actual recharge volume and flags >5 day payback history."],
+                        ["Flags & Tenure", "is_aon_anomaly, is_neg_rental30, is_neg_decr30, is_neg_prebal30, is_neg_last_rech_ma, has_ma_rech_30, has_da_rech_30, aon_months", "Keeps data-anomaly markers intact after tail clipping and scales network tenure to months."],
+                        ["Log1p Copies", "log_daily_decr30/90, log_rental30/90, log_sumamnt_ma_rech30/90, log_last_rech_amt_ma, log_medianamnt_ma_rech30/90", "Flattens heavy-tailed Rupiah values so Logistic Regression learns cleaner log-odds."],
                     ],
                     "col_widths": [1.4, 2.5, 2.5],
                 },
@@ -390,32 +376,31 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        "<b>Note on Model Count:</b> The assignment text requests training <i>'45 models'</i> (a formatting "
-                        "artifact matching Project 1's <i>'4-5 models'</i> specification where the hyphen was dropped). "
-                        "Accordingly, <b>5 distinct, complementary classification algorithms</b> spanning linear, single-tree, "
-                        "bagging, and two gradient-boosting architectures were trained and compared rigorously."
+                        "The prompt text says <i>'45 models'</i>—clearly a dropped hyphen from <i>'4–5 models'</i>, matching "
+                        "Project 1. I trained and compared <b>5 classifiers</b> spanning linear, single-tree, bagging, and "
+                        "two gradient-boosting implementations."
                     ),
                 },
                 {
                     "type": "table",
-                    "caption": "Table 6.1 — Five Selected Classification Models and Selection Rationale",
-                    "headers": ["Model", "Family", "Rationale"],
+                    "caption": "Table 6.1 — Five Models Trained",
+                    "headers": ["Model", "Type", "Why It's Here"],
                     "rows": [
-                        ["Logistic Regression", "Linear (L2)", "Fast, interpretable, naturally well-calibrated log-odds baseline providing directional feature coefficients."],
-                        ["Decision Tree", "Non-linear Tree", "Captures sharp threshold rules (e.g., cnt_ma_rech30 == 0 & daily_decr30 < X) directly interpretable by credit policy teams."],
-                        ["Random Forest", "Bagging Ensemble", "Reduces single-tree variance via bootstrapped ensembles, capturing high-order feature interactions robustly."],
-                        ["XGBoost Classifier", "Gradient Boosting (depth-wise)", "Regularized histogram-based boosting excelling on noisy tabular financial datasets with strong ranking and calibration."],
-                        ["LightGBM Classifier", "Gradient Boosting (leaf-wise)", "Extremely fast leaf-wise boosting designed for 200k+ row datasets; learns fine-grained behavioral splits efficiently."],
+                        ["Logistic Regression", "Linear (L2)", "Fast baseline with StandardScaler inside a Pipeline and readable signed log-odds."],
+                        ["Decision Tree", "Single tree", "Easy-to-read threshold rules for credit policy checks."],
+                        ["Random Forest", "Bagging trees", "Cuts variance over a single tree and handles non-linear feature interactions."],
+                        ["XGBoost Classifier", "Histogram boosting", "Depth-wise regularized trees; usually fast and accurate on noisy tabular data."],
+                        ["LightGBM Classifier", "Leaf-wise boosting", "Handles 167k+ training rows quickly with strong probability calibration."],
                     ],
                     "col_widths": [1.5, 1.4, 3.4],
                 },
                 {
                     "type": "p",
                     "text": (
-                        "To maximize both speed and rigor on 209k+ rows, hyperparameter search used a <b>stratified 40,000-row "
-                        "tuning subset</b> with <b>3-fold StratifiedKFold CV</b>. Every winning model configuration was then "
-                        f"<b>refit on 100% of the {prep['train_rows']:,}-row training set</b> and evaluated on the untouched "
-                        f"<b>{prep['test_rows']:,}-row held-out test set</b>."
+                        "To keep tuning fast on ~210k rows, RandomizedSearchCV ran on a <b>stratified 40,000-row subset</b> "
+                        "using <b>3-fold StratifiedKFold</b>. Once the best settings were picked, each model was refit on "
+                        f"the full <b>{prep['train_rows']:,}-row training split</b> and scored on the untouched "
+                        f"<b>{prep['test_rows']:,}-row test split</b>."
                     ),
                 },
             ],
@@ -427,16 +412,15 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        "Every model underwent systematic <b>RandomizedSearchCV</b> scored directly by <b>negative Log Loss "
-                        "(neg_log_loss)</b> rather than accuracy. Optimizing Log Loss forces the model to produce "
-                        "<b>sharp, honest, well-calibrated probabilities</b>—critical when business approval cutoffs depend "
-                        "on exact expected-value comparisons against the 83.33% break-even repayment threshold."
+                        "RandomizedSearchCV optimized <b>neg_log_loss</b> instead of accuracy. Log Loss penalizes confident "
+                        "wrong predictions heavily, which keeps predicted probabilities honest enough to compare directly "
+                        "against the 0.8333 break-even cutoff."
                     ),
                 },
                 {
                     "type": "table",
-                    "caption": "Table 7.1 — Optimal Hyperparameters Selected via 3-Fold Stratified RandomizedSearchCV",
-                    "headers": ["Model", "Optimal Hyperparameters", "CV Log Loss (40k)"],
+                    "caption": "Table 7.1 — Optimal Parameters from 3-Fold Stratified RandomizedSearchCV",
+                    "headers": ["Model", "Best Parameters", "CV Log Loss (40k)"],
                     "rows": hp_rows,
                     "col_widths": [1.5, 3.7, 1.15],
                 },
@@ -449,16 +433,15 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        "All five tuned models were evaluated on the held-out test set (n = "
-                        f"<b>{prep['test_rows']:,}</b>) across probability calibration metrics (<b>Log Loss, Brier Score</b>), "
-                        "ranking metrics (<b>ROC-AUC, PR-AUC for Defaulter class 0</b>), and classification metrics "
-                        "(<b>Accuracy, Precision, Recall, Macro F1</b>) reported separately for both Non-Defaulters (1) and "
-                        "Defaulters (0) at the standard 0.50 cutoff."
+                        f"All five refit models were evaluated on the held-out test set (n = <b>{prep['test_rows']:,}</b>). "
+                        "Probability quality uses <b>Log Loss</b> and <b>Brier Score</b>; ranking uses <b>ROC-AUC</b> and "
+                        "<b>PR-AUC for defaulter class 0</b>; hard-label stats use <b>Accuracy, Precision, Recall, and Macro F1</b> "
+                        "at a 0.50 threshold."
                     ),
                 },
                 {
                     "type": "table",
-                    "caption": "Table 8.1 — Test-Set Model Performance Comparison at Default Threshold 0.50 (★ = Best Model)",
+                    "caption": "Table 8.1 — Test-Set Metrics at Threshold 0.50",
                     "headers": ["Model", "Log Loss", "Brier", "ROC-AUC", "PR-AUC (Def)", "Accuracy", "Prec (1)", "Rec (1)", "Prec (0)", "Rec (0)", "Macro F1"],
                     "rows": eval_rows,
                     "col_widths": [1.45, 0.63, 0.57, 0.63, 0.68, 0.63, 0.57, 0.57, 0.57, 0.57, 0.62],
@@ -466,46 +449,46 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "figure",
                     "path": FIG_DIR / "07_model_comparison.png",
-                    "caption": "Figure 8.1 — Test-set comparison of Log Loss, ROC-AUC, and Macro F1-Score across all five models.",
+                    "caption": "Figure 8.1 — Test Log Loss, ROC-AUC, and Macro F1 across all five models.",
                     "width_in": 6.8,
                 },
                 {
                     "type": "figure",
                     "path": FIG_DIR / "08_roc_pr_curves.png",
-                    "caption": "Figure 8.2 — ROC curves (left) and Defaulter-class Precision-Recall curves (right) across all five models.",
+                    "caption": "Figure 8.2 — ROC curves (left) and Defaulter-class Precision-Recall curves (right).",
                     "width_in": 6.7,
                 },
-                {"type": "h3", "text": f"Why {best_name} Performed Best & Calibration Check"},
+                {"type": "h3", "text": f"Why {best_name} Won"},
                 {
                     "type": "p",
                     "text": (
-                        f"<b>{best_name}</b> delivered the best overall probability quality with a test <b>Log Loss of "
-                        f"{bm['log_loss']:.4f}</b>, <b>Brier Score of {bm['brier_score']:.4f}</b>, <b>ROC-AUC of "
-                        f"{bm['roc_auc']:.4f}</b>, and <b>Defaulter PR-AUC of {bm['pr_auc_defaulter']:.4f}</b>. "
-                        "Gradient boosting naturally captures subtle non-linear interactions between recharge momentum, "
-                        "daily spend decline, tenure, and past payback delays while preserving tight alignment along the "
-                        "perfect-calibration diagonal (Figure 8.3)."
+                        f"<b>{best_name}</b> posted the lowest test <b>Log Loss ({bm['log_loss']:.4f})</b>, lowest "
+                        f"<b>Brier Score ({bm['brier_score']:.4f})</b>, highest <b>ROC-AUC ({bm['roc_auc']:.4f})</b>, and "
+                        f"highest <b>Defaulter PR-AUC ({bm['pr_auc_defaulter']:.4f})</b>. LightGBM finished right behind "
+                        "(0.1869 Log Loss, 0.9408 ROC-AUC), showing the boosting family captures interactions between "
+                        "recharge frequency, spending drops, and payback history well while staying close to the calibration "
+                        "diagonal (Figure 8.3)."
                     ),
                 },
                 {
                     "type": "figure",
                     "path": FIG_DIR / "09_confusion_matrices_and_calibration.png",
-                    "caption": f"Figure 8.3 — Confusion matrices for {best_name} at cutoff 0.50 vs. profit-optimal cutoff ({ta['opt_profit_threshold']:.2f}), and calibration reliability curves.",
+                    "caption": f"Figure 8.3 — {best_name} confusion matrices at 0.50 vs. {ta['opt_profit_threshold']:.2f}, plus calibration curves.",
                     "width_in": 6.8,
                 },
-                {"type": "h3", "text": "Profit-Aware Threshold Optimization"},
+                {"type": "h3", "text": "Profit-Based Threshold Sweep"},
                 {
                     "type": "p",
                     "text": (
-                        f"Because defaulting costs <b>5× the profit of a repaid loan</b>, evaluating predictions only at 0.50 "
-                        f"leaves huge money on the table. Sweeping thresholds from 0.30 to 0.95 reveals that the empirical "
-                        f"profit-maximizing threshold is <b>p ≥ {ta['opt_profit_threshold']:.2f}</b>—closely matching the "
-                        f"theoretical break-even probability <b>p* = 5/6 = 0.8333</b>!"
+                        f"Using 0.50 throws away money because each missed defaulter costs five times what a repaid loan "
+                        f"earns. Sweeping the approval threshold from 0.30 to 0.95 puts peak net profit at "
+                        f"<b>p ≥ {ta['opt_profit_threshold']:.2f}</b>, very close to the theoretical break-even point "
+                        f"<b>p* = 5/6 = 0.8333</b>."
                     ),
                 },
                 {
                     "type": "table",
-                    "caption": f"Table 8.2 — {best_name} Threshold Comparison (Defaulter Class 0 & Expected IDR Profit)",
+                    "caption": f"Table 8.2 — {best_name} Metrics and Exact Net Profit Across Cutoffs",
                     "headers": ["Operating Point", "Threshold", "Def Prec (0)", "Def Rec (0)", "Def F1 (0)", "Macro F1", "TN / FP", "Net Profit / 1k"],
                     "rows": thr_rows,
                     "col_widths": [1.5, 0.72, 0.76, 0.76, 0.72, 0.72, 1.0, 0.95],
@@ -513,7 +496,7 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "figure",
                     "path": FIG_DIR / "10_threshold_expected_profit.png",
-                    "caption": "Figure 8.4 — Classification metrics vs. threshold (left) and Expected Net Profit per 1,000 loan applications in IDR (right).",
+                    "caption": "Figure 8.4 — Precision/Recall/Macro-F1 vs. cutoff (left) and Net Profit per 1,000 loans in IDR (right).",
                     "width_in": 6.7,
                 },
             ],
@@ -525,28 +508,27 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        f"We combine <b>{best_name} split/gain importances</b> with <b>standardized Logistic Regression "
-                        "log-odds coefficients</b> to identify both the strongest predictive features and the direction "
-                        "in which each pushes repayment probability."
+                        f"I looked at <b>{best_name}</b> gain importances alongside standardized <b>Logistic Regression</b> "
+                        "coefficients so we see both which variables dominate splits and which way they push risk."
                     ),
                 },
                 {
                     "type": "figure",
                     "path": FIG_DIR / "11_feature_importance.png",
-                    "caption": f"Figure 9.1 — Top 20 feature importances ({best_name}) alongside directional log-odds drivers (Logistic Regression).",
+                    "caption": f"Figure 9.1 — Top 20 {best_name} features (left) and signed Logistic Regression log-odds (right).",
                     "width_in": 6.8,
                 },
                 {
                     "type": "table",
-                    "caption": f"Table 9.1 — Top 14 Features Ranked by {best_name} Importance",
-                    "headers": ["Feature", "Importance Score"],
+                    "caption": f"Table 9.1 — Top 14 {best_name} Features (Gain Importance)",
+                    "headers": ["Feature", "Importance"],
                     "rows": tree_rows,
                     "col_widths": [3.2, 1.4],
                 },
                 {
                     "type": "table",
-                    "caption": "Table 9.2 — Top Positive vs. Negative Directional Drivers (Logistic Regression Log-Odds)",
-                    "headers": ["Positive Driver (↑ Repay)", "Coef", "Negative Driver (↑ Default)", "Coef"],
+                    "caption": "Table 9.2 — Top Signed Logistic Regression Coefficients",
+                    "headers": ["Higher Repay Prob (+)", "Coef", "Higher Default Risk (−)", "Coef"],
                     "rows": [
                         [lr_pos_rows[i][0], lr_pos_rows[i][1], lr_neg_rows[i][0], lr_neg_rows[i][1]]
                         for i in range(min(len(lr_pos_rows), len(lr_neg_rows)))
@@ -556,12 +538,13 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        "<b>Key Behavioral Interpretation:</b> Engineered temporal, recharge, balance, and spending features "
-                        "dominate the top ranks—confirming that <b>recent liquidity and active mobile usage</b> strongly "
-                        "signal 5-day repayment capacity. Higher <b>daily_decr30</b>, larger/more frequent recent main-account "
-                        "recharges, and longer tenure push repayment probability up; conversely, long gaps since the last "
-                        "recharge, low/zero 30-day top-ups, elevated debt-to-recharge ratios, and prior late payback histories "
-                        "sharply elevate default risk."
+                        "<b>cnt_ma_rech90</b> dominates XGBoost splits (0.3645), followed by <b>daily_decr90</b>, "
+                        "<b>pdate_month</b> (reflecting the August artifact flagged in Section 4), <b>no_payback_hist_30</b>, "
+                        "and <b>sumamnt_ma_rech90</b>. Subscribers who recharge regularly, spend steadily, and already repaid "
+                        "previous loans carry the lowest default risk. Having no repayment history, higher loan-to-spend ratios "
+                        "(<b>loan_to_decr_ratio_30</b>), or sharp drops in recent activity push default risk up. Note that "
+                        "<b>decr_diff_30_90</b> shows a large negative linear weight mainly because of collinearity with "
+                        "<b>daily_decr90</b> and <b>log_daily_decr30/90</b> inside Logistic Regression."
                     ),
                 },
             ],
@@ -573,13 +556,13 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "p",
                     "text": (
-                        "Scoring test-set applications into five actionable risk bands demonstrates crisp monotonic separation "
-                        "in actual default rates and net realized profitability (test set economics in IDR):"
+                        "Grouping test predictions into five probability bands lines up almost perfectly with the 0.8333 "
+                        "break-even threshold: every band below 0.83 loses money, and every band above it makes money."
                     ),
                 },
                 {
                     "type": "table",
-                    "caption": f"Table 10.1 — Realized Default Rate & Net Profit by Predicted Risk Tier ({best_name})",
+                    "caption": f"Table 10.1 — Test-Set Default Rate and Realized Net Profit by Risk Tier ({best_name})",
                     "headers": ["Risk Tier (Repay Prob)", "Apps", "Share %", "Avg Pred Prob", "Actual Default %", "Realized Net Profit"],
                     "rows": tier_rows,
                     "col_widths": [1.75, 0.78, 0.7, 0.92, 0.98, 1.15],
@@ -587,18 +570,18 @@ def build_report_spec(m: dict) -> dict:
                 {
                     "type": "figure",
                     "path": FIG_DIR / "12_risk_segmentation.png",
-                    "caption": "Figure 10.1 — Observed default rate (left) and realized net profit/loss in IDR (right) across five predicted risk tiers.",
+                    "caption": "Figure 10.1 — Actual default rate (left) and realized net profit/loss in IDR (right) by risk tier.",
                     "width_in": 6.7,
                 },
-                {"type": "h3", "text": "Recommended Credit-Policy Playbook"},
+                {"type": "h3", "text": "Simple Lending Rules"},
                 {
                     "type": "bullets",
                     "items": [
-                        "<b>Instant Auto-Approval (Prime & Low Risk, p ≥ 0.833):</b> Approve full requested microcredit limit (5 or 10 IDR) instantly with zero manual friction—these cohorts generate nearly all positive portfolio margin.",
-                        "<b>Controlled Graduation / Smaller Limit (Medium Risk, 0.70 ≤ p < 0.833):</b> Offer a reduced starter limit (e.g., 5 IDR cap instead of 10 IDR) or require SMS payback nudges on Day 3 and Day 4 to build positive credit history safely.",
-                        "<b>Auto-Decline & Alternative Offer (High / Very High Risk, p < 0.70):</b> Decline credit issuance to prevent catastrophic 5:1 loss asymmetry; offer prepaid micro-bundles or pay-as-you-go top-up incentives instead.",
-                        f"<b>Quantified Financial Lift:</b> Moving from an unscreened approve-all strategy (<b>{ta['profit_approve_all_per_1k']:+.1f} IDR/1k</b>) to probability-gated approval at <b>p ≥ {ta['opt_profit_threshold']:.2f}</b> improves unit economics by <b>{profit_gain:+.1f} IDR per 1,000 applications</b>—while preserving financial inclusion for creditworthy low-income borrowers.",
-                        "<b>Exported Operational Scoring File:</b> Individual repayment probabilities, default risk scores, risk tiers, and recommended actions for all held-out test records are exported in <b>outputs/test_predictions_probabilities.csv</b>.",
+                        "Approve p ≥ 0.833 (Low Risk & Prime) automatically—together they make up ~80% of volume and generate all positive profit.",
+                        "For Medium Risk (0.70 ≤ p &lt; 0.833), cap the offer at 5 IDR instead of 10 IDR and send SMS reminders on Day 3 and Day 4.",
+                        "Decline loans below p = 0.70 and offer prepaid bundles instead so losses stay contained.",
+                        f"Moving from approving all loans (<b>{ta['profit_approve_all_per_1k']:+.1f} IDR/1k</b>) to gating at <b>p ≥ {ta['opt_profit_threshold']:.2f}</b> adds <b>{profit_gain:+.1f} IDR per 1,000 applications</b>—more than doubling net profit.",
+                        "Per-row repayment probabilities, default scores, risk tiers, and suggested actions for the full test set are in <b>outputs/test_predictions_probabilities.csv</b>.",
                     ],
                 },
             ],
@@ -607,39 +590,37 @@ def build_report_spec(m: dict) -> dict:
             "number": 11,
             "title": "Conclusion and Future Steps",
             "blocks": [
-                {"type": "h3", "text": "Summary of Outcomes"},
+                {"type": "h3", "text": "Summary"},
                 {
                     "type": "p",
                     "text": (
-                        f"This project built a complete, leakage-safe credit-scoring system over <b>{audit['raw_rows']:,}</b> "
-                        f"microcredit transactions. Comprehensive auditing uncovered and neutralized corrupt sentinel values "
-                        f"while preserving distress indicator flags; <b>{len(prep['engineered_features'])}</b> domain features "
-                        f"captured momentum, recharge velocity, and debt burden. Among five tuned algorithms, "
-                        f"<b>{best_name}</b> delivered the strongest probability calibration (<b>Log Loss = {bm['log_loss']:.4f}</b>, "
-                        f"<b>ROC-AUC = {bm['roc_auc']:.4f}</b>) and turned a high-loss lending pool profitable under exact "
-                        "5:1 payoff economics."
+                        f"<b>src/eda_and_modeling.py</b> audits <b>{audit['raw_rows']:,}</b> loan records, builds "
+                        f"<b>{len(prep['engineered_features'])}</b> behavioral features without leakage, tunes five models "
+                        f"on Log Loss, and simulates IDR profit across approval cutoffs. <b>{best_name}</b> finished best "
+                        f"(Log Loss <b>{bm['log_loss']:.4f}</b>, ROC-AUC <b>{bm['roc_auc']:.4f}</b>, PR-AUC for defaulters "
+                        f"<b>{bm['pr_auc_defaulter']:.4f}</b>), catching 80.4% of defaults at the profit-optimal cutoff "
+                        f"<b>p ≥ {ta['opt_profit_threshold']:.2f}</b>."
                     ),
                 },
-                {"type": "h3", "text": "Limitations Encountered"},
+                {"type": "h3", "text": "Limitations"},
                 {
                     "type": "bullets",
                     "items": [
-                        "<b>August 2016 Label-Censoring Artifact:</b> Month 8 (40,674 rows, 19.4% of data) records <b>100.0% repayment (0.00% defaults)</b> versus 15.95% (June) and 15.04% (July). Before production deployment, drop calendar-month features (<i>pdate_month</i>) and retrain/verify strictly on fully matured cohorts so the scorer does not rely on extraction timing.",
-                        "<b>Single Circle & Short Window:</b> All transactions belong to a single telecom circle ('UPW') over roughly three summer months in 2016; seasonal and regional generalization remain untested.",
-                        "<b>Data Dictionary Ambiguities:</b> As documented in Data_Description.xlsx, definitions for <i>rental30/90</i> and <i>fr_ma_rech30/90</i> carry upstream uncertainty, requiring domain confirmation with telecom engineering before production deployment.",
-                        "<b>Repeat-Borrower Overlap & Reject Inference:</b> Multiple rows share the same <i>msisdn</i> across dates. Future validation should add <b>GroupKFold / out-of-time validation</b> to measure cold-start subscriber performance separately from repeat borrowers. Unfunded (rejected) applications are unobserved.",
-                        "<b>External Context Absent:</b> Macroeconomic shocks, competitor promotions, handset type, and local income proxy variables are not included in the current extract.",
+                        "August 2016 (40,674 rows, 19.4% of the file) shows <b>0.00% defaults</b> compared with 15.95% in June and 15.04% in July. Drop <i>pdate_month</i> and re-validate strictly on matured June–July data before shipping this to production.",
+                        "Every record comes from one telecom circle ('UPW') over less than three months in 2016, so seasonal and regional behavior is untested.",
+                        "Data_Description.xlsx flags ambiguous definitions for <i>rental30/90</i> and <i>fr_ma_rech30/90</i>; confirm how upstream ETL computes them.",
+                        "Repeat subscribers (<i>msisdn</i>) appear across multiple rows. A subscriber-grouped or out-of-time split is still needed to measure cold-start borrower accuracy separately, and rejected applicants aren't observed.",
                     ],
                 },
-                {"type": "h3", "text": "Recommended Future Steps"},
+                {"type": "h3", "text": "Next Steps"},
                 {
                     "type": "bullets",
                     "items": [
-                        "<b>Out-of-Time & Subscriber-Grouped Validation:</b> Validate strictly on future calendar weeks (e.g., train Jun–Jul, test Aug) and cold-start borrowers to confirm robustness against concept drift.",
-                        "<b>Probability Calibration Refinement & Stacking:</b> Apply isotonic regression or Platt scaling on a dedicated calibration fold and evaluate a blended LightGBM + XGBoost + CatBoost ensemble.",
-                        "<b>Explainability & Regulatory Compliance:</b> Integrate per-transaction <b>SHAP reason codes</b> so customer-facing rejection notices clearly state top behavioral factors (e.g., insufficient recent recharge activity).",
-                        "<b>Dynamic Pricing & SMS Nudging Experiments:</b> Run A/B tests offering smaller starter loans or Day-3 SMS repayment reminders specifically to Medium-Risk borrowers (0.70–0.83) to expand safe financial inclusion.",
-                        "<b>Real-Time Scoring API & Monitoring:</b> Deploy <b>outputs/best_model.joblib</b> behind a low-latency scoring API monitoring Population Stability Index (PSI), calibration drift, and weekly default rates.",
+                        "Audit the August 2016 label gap with data engineering and rerun training without calendar-month features.",
+                        "Add out-of-time validation (train June, test July) plus a GroupKFold check on <i>msisdn</i>.",
+                        "Test isotonic or Platt calibration on a separate holdout slice, and try blending XGBoost + LightGBM.",
+                        "Attach per-prediction SHAP reason codes so decline messages explain the main driver (like low recent recharge count).",
+                        "Serve <b>outputs/best_model.joblib</b> behind a scoring endpoint and monitor weekly PSI, calibration drift, and actual default rates.",
                     ],
                 },
             ],
@@ -647,9 +628,9 @@ def build_report_spec(m: dict) -> dict:
     ]
 
     return {
-        "project_tag": "Project 2  •  Telecom Microfinance Credit Risk Modeling",
+        "project_tag": "Project 2  •  Microcredit Repayment Prediction",
         "title": "Microcredit Loan Repayment Probability Prediction",
-        "subtitle": "Calibrated machine learning classification and profit-optimal risk segmentation for 5-day mobile balance microcredit loans (IDR).",
+        "subtitle": "Calibrated classification and IDR profit-based threshold tuning for 5-day mobile balance microcredit loans.",
         "author": "Sayandh P",
         "course": "Data Science",
         "instructor": "Sanjana",

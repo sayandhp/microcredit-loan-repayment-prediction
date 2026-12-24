@@ -1,7 +1,7 @@
 # Microcredit Loan Repayment Probability Prediction
-**Calibrated machine learning classification and profit-optimal risk segmentation for 5-day mobile balance microcredit loans (IDR).**
+**Calibrated classification and IDR profit-based threshold tuning for 5-day mobile balance microcredit loans.**
 
-> **Project 2  •  Telecom Microfinance Credit Risk Modeling**
+> **Project 2  •  Microcredit Repayment Prediction**
 > **Prepared By:** Sayandh P | **Course:** Data Science | **Instructor:** Sanjana | **Client:** Telecom Operator & Microfinance Institution (MFI) Partner | **Date:** December 2026
 > **GitHub Repository:** [https://github.com/sayandhp/microcredit-loan-repayment-prediction](https://github.com/sayandhp/microcredit-loan-repayment-prediction)
 
@@ -27,39 +27,39 @@
 
 ## 1. Introduction
 
-Microfinance Institutions (MFIs) extend critical short-term financial services to low-income and unbanked populations who lack conventional credit histories or collateral. Globally, the microfinance industry represents roughly **$70 billion in outstanding loans** serving over **200 million clients**. Partnering with telecommunications providers to deliver **Mobile Financial Services (MFS)** lowers distribution costs dramatically compared with traditional high-touch lending while giving subscribers instant access to credit in moments of need.
+Microfinance institutions (MFIs) lend small amounts to low-income borrowers who don't have bank collateral or formal credit scores. Globally the sector holds roughly **$70 billion in loans** across **200 million clients**. Delivering those loans through mobile telecom accounts is much cheaper than running physical branches, and subscribers can get credit right when they run short.
 
-In this engagement, a fixed wireless telecommunications budget operator is collaborating with an MFI to issue **5-day microcredit advances on mobile balances** in Indonesian Rupiah (IDR). Because credit margins are thin relative to principal losses, accurate machine learning-driven probability scoring is vital to sustain profitability, curb default rates, and expand credit responsibly to underserved subscribers.
+In this project, a fixed wireless budget telecom provider partners with an MFI to issue **5-day microcredit advances on mobile balances** in Indonesian Rupiah (IDR). Because a single default wipes out the profit from five repaid loans, predicting repayment probability accurately matters far more than just scoring overall accuracy.
 
-> **Executive Summary:** Using **209,593** historical telecom microcredit transactions (**75** engineered features after leakage-safe preprocessing), five classification algorithms were tuned and evaluated. **XGBoost Classifier** achieved the lowest test **Log Loss of 0.1863** and strongest **ROC-AUC of 0.9410** (PR-AUC for defaulters: **0.7520**). Applying the exact 5:1 loss-to-profit loan economics, moving from an approve-all policy (**+344.2 IDR / 1k apps**) to a probability-gated approval cutoff of **p ≥ 0.81** lifts expected net profit to **+768.1 IDR / 1k apps** (**+423.9 IDR improvement per 1,000 applications**).
+> **Quick Summary:** I audited **209,593** loan records, built **75** leakage-safe features, and tuned five classifiers. **XGBoost Classifier** got the best test **Log Loss (0.1863)** and **ROC-AUC (0.9410)**, with defaulter PR-AUC of **0.7520**. Applying the 5:1 loan payoff math, filtering approvals at **p ≥ 0.81** lifts expected net profit from **+344.2 IDR** (approve everyone) to **+768.1 IDR per 1,000 applications** (a **+423.9 IDR/1k** jump).
 
 ## 2. Problem Statement
 
-The telecom–MFI partnership provides microcredit under two simple terms in Indonesian Rupiah (IDR): a **5 IDR loan** requires a **6 IDR payback** (+1 profit if repaid, −5 loss if defaulted), and a **10 IDR loan** requires a **12 IDR payback** (+2 profit if repaid, −10 loss if defaulted). Any loan not repaid within **5 days of issuance** is classified as a **default (Label = 0)**, whereas timely repayment is labeled **Non-defaulter (Label = 1)**.
+The loan rules are fixed in Indonesian Rupiah (IDR). A **5 IDR loan** must be paid back at **6 IDR** (+1 profit if repaid, −5 loss if defaulted). A **10 IDR loan** must be paid back at **12 IDR** (+2 profit if repaid, −10 loss if defaulted). Repaying within **5 days** gives **label = 1** (non-defaulter); missing that window gives **label = 0** (defaulter).
 
-Notice the severe **asymmetry of payoffs**: every single default wipes out the fee income of **five repaid loans**! Mathematically, the break-even repayment probability is **p* = Loss / (Profit + Loss) = 5 / (1 + 5) = 0.8333 (83.33%)**. This makes well-calibrated **probability estimation**—not merely hard 0/1 classification at 0.50—essential for lending decisions.
+That 5:1 loss-to-profit ratio sets the exact break-even repayment probability: **p* = Loss / (Profit + Loss) = 5 / 6 = 0.8333 (83.33%)**. If a model outputs a well-calibrated probability, lending decisions follow directly from expected value instead of blindly cutting at 0.50.
 
-### Project Objectives
+### Goals
 
-- **Repayment Probability Prediction:** Predict calibrated probabilities P(Label = 1 | X) indicating whether each loan transaction will be repaid within 5 days.
-- **Robust Feature Discovery:** Extract unique behavioral patterns across recharge velocity, account balance, daily spending, credit burden, tenure, and past payback speed.
-- **Multi-Model Benchmarking & Tuning:** Train and tune 4–5 distinct model families, optimizing probability calibration (Log Loss) and ranking quality (ROC-AUC, PR-AUC).
-- **Comprehensive Metric Evaluation:** Report **Log Loss, Brier Score, ROC-AUC, PR-AUC, Precision, Recall, F1-Score, and Accuracy** across both Non-Defaulter (1) and Defaulter (0) classes.
-- **Economic Threshold Optimization:** Translate calibrated probabilities into actionable risk tiers and profit-maximizing approval thresholds tied directly to IDR payoff economics.
+- Predict calibrated repayment probabilities P(label = 1 | X) for every loan transaction.
+- Engineer behavioral features from 30-day and 90-day recharge, spend, balance, and payback logs.
+- Train and tune 4–5 distinct classifiers using Log Loss so probabilities stay honest.
+- Evaluate Log Loss, Brier Score, ROC-AUC, PR-AUC (for defaulters), Precision, Recall, F1, and Accuracy.
+- Map predicted probabilities to risk tiers and profit-maximizing approval cutoffs in IDR.
 
 ## 3. Data Collection and Preprocessing
 
-The client database extract (**Data file.csv**, accompanied by **Data_Description.xlsx**) contains **209,593 loan transactions** across **36 original columns** spanning **2016-06-01** to **2016-08-21**. The dataset covers **186,243 unique mobile subscribers (msisdn)** in a single telecom circle (**pcircle = ['UPW']**). Notably, the official data dictionary explicitly flags uncertainty in the definitions of four fields (*rental30, rental90, fr_ma_rech30, fr_ma_rech90*), which we treat cautiously as empirical behavioral signals.
+**Data file.csv** (documented in **Data_Description.xlsx**) holds **209,593 loan transactions** and **36 columns** between **2016-06-01** and **2016-08-21**. There are **186,243 unique mobile numbers (msisdn)**, all inside one telecom circle (**pcircle = ['UPW']**). Note that the Excel data dictionary itself flags uncertain wording for four columns (*rental30, rental90, fr_ma_rech30, fr_ma_rech90*), so I treat them purely as observed numeric signals rather than trusting the labels blindly.
 
-### Data Quality Audit & Anomalies Found
+### Data Quality Audit
 
-Initial inspection revealed **0 explicit NaN values**, **1 exact duplicate row(s)** (dropped prior to splitting), and an exported row-index column (removed). However, **numeric sentinel corruptions and negative values** were prevalent across several features—most notably **aon** (age on network containing values > 100,000 days and negative values), **last_rech_date_ma/da**, and **fr_ma_rech30/90**.
+There are **0 explicit NaN cells**, **1 exact duplicate row** (dropped), and one exported index column (dropped). Even with zero NaNs, several numeric columns contain negative values and huge sentinel spikes—for example **aon** (age on network) has values over 100,000 days plus negative entries, and **last_rech_date_ma/da** and **fr_ma_rech30** show similar corruptions.
 
-**Table 3.1 — Detected Negative and Extreme Sentinel Anomalies & Cleaning Action**
+**Table 3.1 — Negative and Extreme Sentinel (>100k) Values Found and Cleaned**
 
-| Feature | Negative Count | Extreme (>100k) | Leakage-Safe Treatment |
+| Feature | Negative Count | Extreme (>100k) | Cleaning Rule |
 | --- | --- | --- | --- |
-| aon | 1,539 | 2,089 | Flagged + imputed with train median (aon) |
+| aon | 1,539 | 2,089 | Flagged + replaced with train median |
 | daily_decr30 | 1,839 | 0 | Flagged + clipped to 0.1–99.9th train pct |
 | daily_decr90 | 1,839 | 0 | Flagged + clipped to 0.1–99.9th train pct |
 | rental30 | 5,628 | 0 | Flagged + clipped to 0.1–99.9th train pct |
@@ -70,86 +70,86 @@ Initial inspection revealed **0 explicit NaN values**, **1 exact duplicate row(s
 | medianmarechprebal30 | 1,646 | 0 | Flagged + clipped to 0.1–99.9th train pct |
 | medianmarechprebal90 | 1,730 | 0 | Flagged + clipped to 0.1–99.9th train pct |
 
-![Figure 3.1 — Count of negative and extreme sentinel (>100,000) values detected during data auditing.](../outputs/figures/06_anomaly_audit.png)
-*Figure 3.1 — Count of negative and extreme sentinel (>100,000) values detected during data auditing.*
+![Figure 3.1 — Counts of negative and sentinel (>100,000) values across numeric columns.](../outputs/figures/06_anomaly_audit.png)
+*Figure 3.1 — Counts of negative and sentinel (>100,000) values across numeric columns.*
 
-### Leakage-Safe Split & Preprocessing Pipeline
+### Split First, Clean Second
 
-- **Stratified Split First:** Data was partitioned 80/20 (**167,673 train** / **41,919 test**) stratified on **label** BEFORE computing medians, clipping bounds, or scalers.
-- **Identifier & Constant Removal:** **msisdn** (subscriber phone hash) and **pcircle** (constant 'UPW') were excluded from model inputs to prevent memorization and zero-variance noise.
-- **Preserve Signal Before Cleaning:** Binary anomaly indicator flags (e.g., *is_aon_anomaly, is_neg_rental30, is_neg_prebal30*) were created before replacing corrupt **aon** values with the training median (**525 days**) and clipping extreme tails to the 0.1st–99.9th training percentiles.
+- Split the data 80/20 stratified on **label** first (**167,673 train** / **41,919 test**) before calculating any medians, clipping percentiles, or scalers.
+- Dropped **msisdn** (subscriber ID) and **pcircle** (constant 'UPW') so models don't memorize phone numbers or keep zero-variance noise.
+- Created binary anomaly flags (*is_aon_anomaly, is_neg_rental30, is_neg_decr30, is_neg_prebal30, is_neg_last_rech_ma*) before replacing bad **aon** values with the training median (**525 days**) and clipping tails to the 0.1st–99.9th training percentiles.
 
 ## 4. Exploratory Data Analysis (EDA)
 
-### Class Imbalance Analysis
+### Class Balance
 
-The target exhibits substantial class imbalance (~7:1): **183,431 loans (87.52%)** were repaid on time (**Non-defaulter, Label = 1**), while **26,162 loans (12.48%)** defaulted (**Defaulter, Label = 0**). Under a 12.4%+ default rate and 5:1 loss-to-profit ratio, **naive accuracy is misleading** (always predicting '1' yields ~87.6% accuracy while losing massive money on defaults).
+The target is imbalanced about 7:1: **183,431 rows (87.52%)** repaid on time (**label = 1**) and **26,162 rows (12.48%)** defaulted (**label = 0**). A dummy model that predicts '1' every time gets 87.52% accuracy while approving every single default, so accuracy alone is useless here.
 
-![Figure 4.1 — Target class distribution showing ~7:1 imbalance between Non-Defaulters (1) and Defaulters (0).](../outputs/figures/01_target_distribution.png)
-*Figure 4.1 — Target class distribution showing ~7:1 imbalance between Non-Defaulters (1) and Defaulters (0).*
+![Figure 4.1 — Target class counts and percentages (~7:1 imbalance).](../outputs/figures/01_target_distribution.png)
+*Figure 4.1 — Target class counts and percentages (~7:1 imbalance).*
 
-### Temporal Patterns & Critical August 2016 Label Anomaly
+### Monthly Breakdown & August 2016 Label Anomaly
 
-Loan origination spans three summer 2016 months: **June (83,154 loans, 15.95% default)**, **July (85,765 loans, 15.04% default)**, and **August (40,674 loans, 0.00% observed default!)**. Flagging this anomaly is a crucial data-auditing finding: the complete absence of defaults in August 2016 strongly indicates either a data-extraction/right-censoring cutoff (loans not yet matured or default tags not yet populated) or upstream sampling bias. In production, the model should be audited with **pdate_month excluded** and validated on matured June–July cohorts (see Section 11).
+Transactions span June through August 2016, and the monthly default rates look strange: **June has 83,154 loans (15.95% default)**, **July has 85,765 loans (15.04% default)**, and **August has 40,674 loans (0.00% default—100% repaid)**. Zero defaults across 40k loans almost certainly points to right-censoring or an upstream extraction cutoff where August default flags weren't populated yet. I kept **pdate_month** in this baseline run to stay faithful to the raw extract, but Section 11 flags dropping it and re-testing strictly on matured June–July cohorts before any real deployment.
 
-![Figure 4.2 — Loan transaction volume and observed default rate by month, day of week, and day of month.](../outputs/figures/02_temporal_trends.png)
-*Figure 4.2 — Loan transaction volume and observed default rate by month, day of week, and day of month.*
+![Figure 4.2 — Loan volume and observed default rate by month, day of week, and day of month.](../outputs/figures/02_temporal_trends.png)
+*Figure 4.2 — Loan volume and observed default rate by month, day of week, and day of month.*
 
-### Behavioral Separation Between Defaulters & Non-Defaulters
+### Behavioral Differences
 
-Comparing medians highlights sharp behavioral contrast: Non-defaulters (Label 1) spend dramatically more daily (**daily_decr30** median: **2,127.7** vs. **33.5** for defaulters), maintain higher balances (**rental30** median: **1,152.1** vs. **591.6**), recharge more frequently (**cnt_ma_rech30** median: **3** vs. **1**), and carry substantially higher total recharge volume (**sumamnt_ma_rech30** median: **5,498** vs. **773**).
+Repayers and defaulters separate cleanly on basic usage medians. Repayers (label 1) have a median **daily_decr30** of **2,127.7** vs. **33.5** for defaulters. Their median **rental30** balance is **1,152.1** vs. **591.6**. Median **cnt_ma_rech30** is **3** vs. **1**, and median **sumamnt_ma_rech30** is **5,498** vs. **773**.
 
-![Figure 4.3 — Distribution comparison (outliers hidden for clarity) of six core behavioral features by repayment outcome.](../outputs/figures/03_key_feature_distributions.png)
-*Figure 4.3 — Distribution comparison (outliers hidden for clarity) of six core behavioral features by repayment outcome.*
+![Figure 4.3 — Boxplots of six core behavioral features split by repayment outcome (fliers hidden).](../outputs/figures/03_key_feature_distributions.png)
+*Figure 4.3 — Boxplots of six core behavioral features split by repayment outcome (fliers hidden).*
 
-![Figure 4.4 — Correlation heatmap of core numeric telecom/loan variables with target repayment label.](../outputs/figures/04_correlation_heatmap.png)
-*Figure 4.4 — Correlation heatmap of core numeric telecom/loan variables with target repayment label.*
+![Figure 4.4 — Pairwise correlation matrix across core numeric columns and target label.](../outputs/figures/04_correlation_heatmap.png)
+*Figure 4.4 — Pairwise correlation matrix across core numeric columns and target label.*
 
-### Loan Size, Recharge Activity & Past Payback Insights
+### Loan Size, Recharge Activity, and Past Payback
 
-Subgroup slicing uncovers clear credit signals: subscribers with **zero main-account recharges in the last 30 days** exhibit markedly higher default rates than active 4–6+ recharge users. Likewise, historical repayment speed strongly stratifies risk (0 (No hist): 79.0%, 1–3d: 98.6%, 4–5d: 97.7%, 6–10d: 95.4%, >10d: 89.2%), validating past delinquency indicators as powerful predictors.
+Subscribers with zero main-account recharges in the past 30 days default far more often than those recharging 4+ times. Past payback speed splits risk just as sharply (0 (No hist): 79.0%, 1–3d: 98.6%, 4–5d: 97.7%, 6–10d: 95.4%, >10d: 89.2%)—users with no prior payback history sit at much higher risk than users who have already repaid a loan within 1–5 days.
 
-![Figure 4.5 — Repayment rate segmented by max loan size (30d), recharge count (30d), and historical payback speed.](../outputs/figures/05_loan_size_and_payback_patterns.png)
-*Figure 4.5 — Repayment rate segmented by max loan size (30d), recharge count (30d), and historical payback speed.*
+![Figure 4.5 — Repayment rates by max loan size (30d), recharge count (30d), and payback speed.](../outputs/figures/05_loan_size_and_payback_patterns.png)
+*Figure 4.5 — Repayment rates by max loan size (30d), recharge count (30d), and payback speed.*
 
 ## 5. Feature Engineering
 
-To uncover unique behavioral patterns beyond raw 30-day and 90-day counters, **43 engineered features** were constructed (raising the model input space to **75 features**), organized across six domain hypotheses:
+The raw table has 30-day and 90-day counters side by side, which naturally suggest ratios and differences. I added **43 features** (bringing the final matrix to **75 columns**) in **src/eda_and_modeling.py**.
 
-**Table 5.1 — Engineered Feature Families and Credit-Risk Hypothesis**
+**Table 5.1 — Engineered Feature Groups**
 
-| Category | Key Features Created | Credit-Risk Hypothesis |
+| Group | Features | What It Captures |
 | --- | --- | --- |
-| Temporal Signals | pdate_month, pdate_day, pdate_dayofweek, is_weekend | Captures month-end liquidity crunches, payday cycles, and weekend spending shifts. |
-| Spending & Balance Momentum | decr_ratio_30_90, decr_diff_30_90, rental_ratio_30_90, rental_to_decr_30 | Measures whether a subscriber's recent usage/balance is accelerating or deteriorating relative to their 90-day baseline. |
-| Recharge Velocity & Intensity | avg_ma_rech_amt_30/90, ma_rech_cnt_ratio_30_90, ma_rech_amt_ratio_30_90, rech_drop_30_vs_90, recent_rech_intensity, prebal_to_last_rech_30 | Identifies cash-flow drops or sudden top-up disengagement immediately preceding default. |
-| Credit Burden & Discipline | avg_loan_amt_30/90, loan_to_rech_ratio_30, loan_to_decr_ratio_30, total_loans_per_tenure_mo, payback_diff_30_90, is_late_payback_30/90, no_payback_hist_30 | Quantifies debt relative to actual recharge capacity, repeat borrowing intensity, and past 5-day delinquency breaches. |
-| Anomaly & Activity Flags | is_aon_anomaly, is_neg_rental30, is_neg_decr30, is_neg_prebal30, is_neg_last_rech_ma, has_ma_rech_30, has_da_rech_30, aon_months | Preserves potential billing/data-system stress signatures before tail clipping. |
-| Log1p Stabilization | log_daily_decr30/90, log_rental30/90, log_sumamnt_ma_rech30/90, log_last_rech_amt_ma, log_medianamnt_ma_rech30/90 | Compresses extreme heavy-tailed Rupiah amounts so linear and regularized models learn smooth log-odds relationships. |
+| Calendar | pdate_month, pdate_day, pdate_dayofweek, is_weekend | Day-of-month and weekend patterns around payday and top-up timing. |
+| Spend & Balance Trend | decr_ratio_30_90, decr_diff_30_90, rental_ratio_30_90, rental_to_decr_30 | Checks whether recent 30d usage or balance is dropping relative to the 90d baseline. |
+| Recharge Pace | avg_ma_rech_amt_30/90, ma_rech_cnt_ratio_30_90, ma_rech_amt_ratio_30_90, rech_drop_30_vs_90, recent_rech_intensity, prebal_to_last_rech_30 | Spots falling top-up amounts or fading recharge frequency before default. |
+| Debt & Payback | avg_loan_amt_30/90, loan_to_rech_ratio_30, loan_to_decr_ratio_30, total_loans_per_tenure_mo, payback_diff_30_90, is_late_payback_30/90, no_payback_hist_30 | Compares borrowed total against actual recharge volume and flags >5 day payback history. |
+| Flags & Tenure | is_aon_anomaly, is_neg_rental30, is_neg_decr30, is_neg_prebal30, is_neg_last_rech_ma, has_ma_rech_30, has_da_rech_30, aon_months | Keeps data-anomaly markers intact after tail clipping and scales network tenure to months. |
+| Log1p Copies | log_daily_decr30/90, log_rental30/90, log_sumamnt_ma_rech30/90, log_last_rech_amt_ma, log_medianamnt_ma_rech30/90 | Flattens heavy-tailed Rupiah values so Logistic Regression learns cleaner log-odds. |
 
 ## 6. Model Selection and Training
 
-**Note on Model Count:** The assignment text requests training *'45 models'* (a formatting artifact matching Project 1's *'4-5 models'* specification where the hyphen was dropped). Accordingly, **5 distinct, complementary classification algorithms** spanning linear, single-tree, bagging, and two gradient-boosting architectures were trained and compared rigorously.
+The prompt text says *'45 models'*—clearly a dropped hyphen from *'4–5 models'*, matching Project 1. I trained and compared **5 classifiers** spanning linear, single-tree, bagging, and two gradient-boosting implementations.
 
-**Table 6.1 — Five Selected Classification Models and Selection Rationale**
+**Table 6.1 — Five Models Trained**
 
-| Model | Family | Rationale |
+| Model | Type | Why It's Here |
 | --- | --- | --- |
-| Logistic Regression | Linear (L2) | Fast, interpretable, naturally well-calibrated log-odds baseline providing directional feature coefficients. |
-| Decision Tree | Non-linear Tree | Captures sharp threshold rules (e.g., cnt_ma_rech30 == 0 & daily_decr30 < X) directly interpretable by credit policy teams. |
-| Random Forest | Bagging Ensemble | Reduces single-tree variance via bootstrapped ensembles, capturing high-order feature interactions robustly. |
-| XGBoost Classifier | Gradient Boosting (depth-wise) | Regularized histogram-based boosting excelling on noisy tabular financial datasets with strong ranking and calibration. |
-| LightGBM Classifier | Gradient Boosting (leaf-wise) | Extremely fast leaf-wise boosting designed for 200k+ row datasets; learns fine-grained behavioral splits efficiently. |
+| Logistic Regression | Linear (L2) | Fast baseline with StandardScaler inside a Pipeline and readable signed log-odds. |
+| Decision Tree | Single tree | Easy-to-read threshold rules for credit policy checks. |
+| Random Forest | Bagging trees | Cuts variance over a single tree and handles non-linear feature interactions. |
+| XGBoost Classifier | Histogram boosting | Depth-wise regularized trees; usually fast and accurate on noisy tabular data. |
+| LightGBM Classifier | Leaf-wise boosting | Handles 167k+ training rows quickly with strong probability calibration. |
 
-To maximize both speed and rigor on 209k+ rows, hyperparameter search used a **stratified 40,000-row tuning subset** with **3-fold StratifiedKFold CV**. Every winning model configuration was then **refit on 100% of the 167,673-row training set** and evaluated on the untouched **41,919-row held-out test set**.
+To keep tuning fast on ~210k rows, RandomizedSearchCV ran on a **stratified 40,000-row subset** using **3-fold StratifiedKFold**. Once the best settings were picked, each model was refit on the full **167,673-row training split** and scored on the untouched **41,919-row test split**.
 
 ## 7. Hyperparameter Tuning
 
-Every model underwent systematic **RandomizedSearchCV** scored directly by **negative Log Loss (neg_log_loss)** rather than accuracy. Optimizing Log Loss forces the model to produce **sharp, honest, well-calibrated probabilities**—critical when business approval cutoffs depend on exact expected-value comparisons against the 83.33% break-even repayment threshold.
+RandomizedSearchCV optimized **neg_log_loss** instead of accuracy. Log Loss penalizes confident wrong predictions heavily, which keeps predicted probabilities honest enough to compare directly against the 0.8333 break-even cutoff.
 
-**Table 7.1 — Optimal Hyperparameters Selected via 3-Fold Stratified RandomizedSearchCV**
+**Table 7.1 — Optimal Parameters from 3-Fold Stratified RandomizedSearchCV**
 
-| Model | Optimal Hyperparameters | CV Log Loss (40k) |
+| Model | Best Parameters | CV Log Loss (40k) |
 | --- | --- | --- |
 | XGBoost Classifier | subsample=0.8, n_estimators=350, min_child_weight=5, max_depth=8, learning_rate=0.03, colsample_bytree=0.85 | 0.19264 |
 | LightGBM Classifier | subsample=0.8, num_leaves=63, n_estimators=250, min_child_samples=150, learning_rate=0.03, colsample_bytree=0.85 | 0.19323 |
@@ -159,36 +159,36 @@ Every model underwent systematic **RandomizedSearchCV** scored directly by **neg
 
 ## 8. Model Evaluation
 
-All five tuned models were evaluated on the held-out test set (n = **41,919**) across probability calibration metrics (**Log Loss, Brier Score**), ranking metrics (**ROC-AUC, PR-AUC for Defaulter class 0**), and classification metrics (**Accuracy, Precision, Recall, Macro F1**) reported separately for both Non-Defaulters (1) and Defaulters (0) at the standard 0.50 cutoff.
+All five refit models were evaluated on the held-out test set (n = **41,919**). Probability quality uses **Log Loss** and **Brier Score**; ranking uses **ROC-AUC** and **PR-AUC for defaulter class 0**; hard-label stats use **Accuracy, Precision, Recall, and Macro F1** at a 0.50 threshold.
 
-**Table 8.1 — Test-Set Model Performance Comparison at Default Threshold 0.50 (★ = Best Model)**
+**Table 8.1 — Test-Set Metrics at Threshold 0.50**
 
 | Model | Log Loss | Brier | ROC-AUC | PR-AUC (Def) | Accuracy | Prec (1) | Rec (1) | Prec (0) | Rec (0) | Macro F1 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| XGBoost Classifier ★ | 0.1863 | 0.0560 | 0.9410 | 0.7520 | 92.52% | 0.9399 | 0.9769 | 0.7767 | 0.5623 | 0.8052 |
+| XGBoost Classifier (best) | 0.1863 | 0.0560 | 0.9410 | 0.7520 | 92.52% | 0.9399 | 0.9769 | 0.7767 | 0.5623 | 0.8052 |
 | LightGBM Classifier | 0.1869 | 0.0561 | 0.9408 | 0.7510 | 92.46% | 0.9397 | 0.9765 | 0.7730 | 0.5604 | 0.8037 |
 | Random Forest | 0.1946 | 0.0577 | 0.9337 | 0.7390 | 92.28% | 0.9352 | 0.9798 | 0.7867 | 0.5239 | 0.7930 |
 | Decision Tree | 0.2210 | 0.0657 | 0.9054 | 0.6572 | 91.19% | 0.9329 | 0.9691 | 0.7023 | 0.5109 | 0.7711 |
 | Logistic Regression | 0.2552 | 0.0751 | 0.8701 | 0.5824 | 90.06% | 0.9060 | 0.9890 | 0.7842 | 0.2806 | 0.6795 |
 
-![Figure 8.1 — Test-set comparison of Log Loss, ROC-AUC, and Macro F1-Score across all five models.](../outputs/figures/07_model_comparison.png)
-*Figure 8.1 — Test-set comparison of Log Loss, ROC-AUC, and Macro F1-Score across all five models.*
+![Figure 8.1 — Test Log Loss, ROC-AUC, and Macro F1 across all five models.](../outputs/figures/07_model_comparison.png)
+*Figure 8.1 — Test Log Loss, ROC-AUC, and Macro F1 across all five models.*
 
-![Figure 8.2 — ROC curves (left) and Defaulter-class Precision-Recall curves (right) across all five models.](../outputs/figures/08_roc_pr_curves.png)
-*Figure 8.2 — ROC curves (left) and Defaulter-class Precision-Recall curves (right) across all five models.*
+![Figure 8.2 — ROC curves (left) and Defaulter-class Precision-Recall curves (right).](../outputs/figures/08_roc_pr_curves.png)
+*Figure 8.2 — ROC curves (left) and Defaulter-class Precision-Recall curves (right).*
 
-### Why XGBoost Classifier Performed Best & Calibration Check
+### Why XGBoost Classifier Won
 
-**XGBoost Classifier** delivered the best overall probability quality with a test **Log Loss of 0.1863**, **Brier Score of 0.0560**, **ROC-AUC of 0.9410**, and **Defaulter PR-AUC of 0.7520**. Gradient boosting naturally captures subtle non-linear interactions between recharge momentum, daily spend decline, tenure, and past payback delays while preserving tight alignment along the perfect-calibration diagonal (Figure 8.3).
+**XGBoost Classifier** posted the lowest test **Log Loss (0.1863)**, lowest **Brier Score (0.0560)**, highest **ROC-AUC (0.9410)**, and highest **Defaulter PR-AUC (0.7520)**. LightGBM finished right behind (0.1869 Log Loss, 0.9408 ROC-AUC), showing the boosting family captures interactions between recharge frequency, spending drops, and payback history well while staying close to the calibration diagonal (Figure 8.3).
 
-![Figure 8.3 — Confusion matrices for XGBoost Classifier at cutoff 0.50 vs. profit-optimal cutoff (0.81), and calibration reliability curves.](../outputs/figures/09_confusion_matrices_and_calibration.png)
-*Figure 8.3 — Confusion matrices for XGBoost Classifier at cutoff 0.50 vs. profit-optimal cutoff (0.81), and calibration reliability curves.*
+![Figure 8.3 — XGBoost Classifier confusion matrices at 0.50 vs. 0.81, plus calibration curves.](../outputs/figures/09_confusion_matrices_and_calibration.png)
+*Figure 8.3 — XGBoost Classifier confusion matrices at 0.50 vs. 0.81, plus calibration curves.*
 
-### Profit-Aware Threshold Optimization
+### Profit-Based Threshold Sweep
 
-Because defaulting costs **5× the profit of a repaid loan**, evaluating predictions only at 0.50 leaves huge money on the table. Sweeping thresholds from 0.30 to 0.95 reveals that the empirical profit-maximizing threshold is **p ≥ 0.81**—closely matching the theoretical break-even probability **p* = 5/6 = 0.8333**!
+Using 0.50 throws away money because each missed defaulter costs five times what a repaid loan earns. Sweeping the approval threshold from 0.30 to 0.95 puts peak net profit at **p ≥ 0.81**, very close to the theoretical break-even point **p* = 5/6 = 0.8333**.
 
-**Table 8.2 — XGBoost Classifier Threshold Comparison (Defaulter Class 0 & Expected IDR Profit)**
+**Table 8.2 — XGBoost Classifier Metrics and Exact Net Profit Across Cutoffs**
 
 | Operating Point | Threshold | Def Prec (0) | Def Rec (0) | Def F1 (0) | Macro F1 | TN / FP | Net Profit / 1k |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -197,19 +197,19 @@ Because defaulting costs **5× the profit of a repaid loan**, evaluating predict
 | Optimal Profit (Data) | 0.810 | 0.5405 | 0.8037 | 0.6463 | 0.7907 | 4,205 / 1,027 | +768.1 IDR |
 | Break-Even p* = 5/6 | 0.833 | 0.5126 | 0.8232 | 0.6318 | 0.7802 | 4,307 / 925 | +767.7 IDR |
 
-![Figure 8.4 — Classification metrics vs. threshold (left) and Expected Net Profit per 1,000 loan applications in IDR (right).](../outputs/figures/10_threshold_expected_profit.png)
-*Figure 8.4 — Classification metrics vs. threshold (left) and Expected Net Profit per 1,000 loan applications in IDR (right).*
+![Figure 8.4 — Precision/Recall/Macro-F1 vs. cutoff (left) and Net Profit per 1,000 loans in IDR (right).](../outputs/figures/10_threshold_expected_profit.png)
+*Figure 8.4 — Precision/Recall/Macro-F1 vs. cutoff (left) and Net Profit per 1,000 loans in IDR (right).*
 
 ## 9. Feature Importance Analysis
 
-We combine **XGBoost Classifier split/gain importances** with **standardized Logistic Regression log-odds coefficients** to identify both the strongest predictive features and the direction in which each pushes repayment probability.
+I looked at **XGBoost Classifier** gain importances alongside standardized **Logistic Regression** coefficients so we see both which variables dominate splits and which way they push risk.
 
-![Figure 9.1 — Top 20 feature importances (XGBoost Classifier) alongside directional log-odds drivers (Logistic Regression).](../outputs/figures/11_feature_importance.png)
-*Figure 9.1 — Top 20 feature importances (XGBoost Classifier) alongside directional log-odds drivers (Logistic Regression).*
+![Figure 9.1 — Top 20 XGBoost Classifier features (left) and signed Logistic Regression log-odds (right).](../outputs/figures/11_feature_importance.png)
+*Figure 9.1 — Top 20 XGBoost Classifier features (left) and signed Logistic Regression log-odds (right).*
 
-**Table 9.1 — Top 14 Features Ranked by XGBoost Classifier Importance**
+**Table 9.1 — Top 14 XGBoost Classifier Features (Gain Importance)**
 
-| Feature | Importance Score |
+| Feature | Importance |
 | --- | --- |
 | cnt_ma_rech90 | 0.3645 |
 | daily_decr90 | 0.0750 |
@@ -226,9 +226,9 @@ We combine **XGBoost Classifier split/gain importances** with **standardized Log
 | recent_rech_intensity | 0.0124 |
 | payback90 | 0.0109 |
 
-**Table 9.2 — Top Positive vs. Negative Directional Drivers (Logistic Regression Log-Odds)**
+**Table 9.2 — Top Signed Logistic Regression Coefficients**
 
-| Positive Driver (↑ Repay) | Coef | Negative Driver (↑ Default) | Coef |
+| Higher Repay Prob (+) | Coef | Higher Default Risk (−) | Coef |
 | --- | --- | --- | --- |
 | log_sumamnt_ma_rech30 | +1.5800 | decr_diff_30_90 | -5.4132 |
 | daily_decr90 | +1.3670 | cnt_ma_rech30 | -1.2528 |
@@ -239,13 +239,13 @@ We combine **XGBoost Classifier split/gain importances** with **standardized Log
 | log_sumamnt_ma_rech90 | +0.5663 | rental30 | -0.8234 |
 | pdate_month | +0.5405 | no_payback_hist_30 | -0.5381 |
 
-**Key Behavioral Interpretation:** Engineered temporal, recharge, balance, and spending features dominate the top ranks—confirming that **recent liquidity and active mobile usage** strongly signal 5-day repayment capacity. Higher **daily_decr30**, larger/more frequent recent main-account recharges, and longer tenure push repayment probability up; conversely, long gaps since the last recharge, low/zero 30-day top-ups, elevated debt-to-recharge ratios, and prior late payback histories sharply elevate default risk.
+**cnt_ma_rech90** dominates XGBoost splits (0.3645), followed by **daily_decr90**, **pdate_month** (reflecting the August artifact flagged in Section 4), **no_payback_hist_30**, and **sumamnt_ma_rech90**. Subscribers who recharge regularly, spend steadily, and already repaid previous loans carry the lowest default risk. Having no repayment history, higher loan-to-spend ratios (**loan_to_decr_ratio_30**), or sharp drops in recent activity push default risk up. Note that **decr_diff_30_90** shows a large negative linear weight mainly because of collinearity with **daily_decr90** and **log_daily_decr30/90** inside Logistic Regression.
 
 ## 10. Business Implications
 
-Scoring test-set applications into five actionable risk bands demonstrates crisp monotonic separation in actual default rates and net realized profitability (test set economics in IDR):
+Grouping test predictions into five probability bands lines up almost perfectly with the 0.8333 break-even threshold: every band below 0.83 loses money, and every band above it makes money.
 
-**Table 10.1 — Realized Default Rate & Net Profit by Predicted Risk Tier (XGBoost Classifier)**
+**Table 10.1 — Test-Set Default Rate and Realized Net Profit by Risk Tier (XGBoost Classifier)**
 
 | Risk Tier (Repay Prob) | Apps | Share % | Avg Pred Prob | Actual Default % | Realized Net Profit |
 | --- | --- | --- | --- | --- | --- |
@@ -255,35 +255,34 @@ Scoring test-set applications into five actionable risk bands demonstrates crisp
 | Low Risk (0.83–0.92) | 3,973 | 9.5% | 88.29% | 12.56% | +1,007 IDR |
 | Prime (≥0.92) | 29,545 | 70.5% | 98.37% | 1.44% | +31,175 IDR |
 
-![Figure 10.1 — Observed default rate (left) and realized net profit/loss in IDR (right) across five predicted risk tiers.](../outputs/figures/12_risk_segmentation.png)
-*Figure 10.1 — Observed default rate (left) and realized net profit/loss in IDR (right) across five predicted risk tiers.*
+![Figure 10.1 — Actual default rate (left) and realized net profit/loss in IDR (right) by risk tier.](../outputs/figures/12_risk_segmentation.png)
+*Figure 10.1 — Actual default rate (left) and realized net profit/loss in IDR (right) by risk tier.*
 
-### Recommended Credit-Policy Playbook
+### Simple Lending Rules
 
-- **Instant Auto-Approval (Prime & Low Risk, p ≥ 0.833):** Approve full requested microcredit limit (5 or 10 IDR) instantly with zero manual friction—these cohorts generate nearly all positive portfolio margin.
-- **Controlled Graduation / Smaller Limit (Medium Risk, 0.70 ≤ p < 0.833):** Offer a reduced starter limit (e.g., 5 IDR cap instead of 10 IDR) or require SMS payback nudges on Day 3 and Day 4 to build positive credit history safely.
-- **Auto-Decline & Alternative Offer (High / Very High Risk, p < 0.70):** Decline credit issuance to prevent catastrophic 5:1 loss asymmetry; offer prepaid micro-bundles or pay-as-you-go top-up incentives instead.
-- **Quantified Financial Lift:** Moving from an unscreened approve-all strategy (**+344.2 IDR/1k**) to probability-gated approval at **p ≥ 0.81** improves unit economics by **+423.9 IDR per 1,000 applications**—while preserving financial inclusion for creditworthy low-income borrowers.
-- **Exported Operational Scoring File:** Individual repayment probabilities, default risk scores, risk tiers, and recommended actions for all held-out test records are exported in **outputs/test_predictions_probabilities.csv**.
+- Approve p ≥ 0.833 (Low Risk & Prime) automatically—together they make up ~80% of volume and generate all positive profit.
+- For Medium Risk (0.70 ≤ p &lt; 0.833), cap the offer at 5 IDR instead of 10 IDR and send SMS reminders on Day 3 and Day 4.
+- Decline loans below p = 0.70 and offer prepaid bundles instead so losses stay contained.
+- Moving from approving all loans (**+344.2 IDR/1k**) to gating at **p ≥ 0.81** adds **+423.9 IDR per 1,000 applications**—more than doubling net profit.
+- Per-row repayment probabilities, default scores, risk tiers, and suggested actions for the full test set are in **outputs/test_predictions_probabilities.csv**.
 
 ## 11. Conclusion and Future Steps
 
-### Summary of Outcomes
+### Summary
 
-This project built a complete, leakage-safe credit-scoring system over **209,593** microcredit transactions. Comprehensive auditing uncovered and neutralized corrupt sentinel values while preserving distress indicator flags; **43** domain features captured momentum, recharge velocity, and debt burden. Among five tuned algorithms, **XGBoost Classifier** delivered the strongest probability calibration (**Log Loss = 0.1863**, **ROC-AUC = 0.9410**) and turned a high-loss lending pool profitable under exact 5:1 payoff economics.
+**src/eda_and_modeling.py** audits **209,593** loan records, builds **43** behavioral features without leakage, tunes five models on Log Loss, and simulates IDR profit across approval cutoffs. **XGBoost Classifier** finished best (Log Loss **0.1863**, ROC-AUC **0.9410**, PR-AUC for defaulters **0.7520**), catching 80.4% of defaults at the profit-optimal cutoff **p ≥ 0.81**.
 
-### Limitations Encountered
+### Limitations
 
-- **August 2016 Label-Censoring Artifact:** Month 8 (40,674 rows, 19.4% of data) records **100.0% repayment (0.00% defaults)** versus 15.95% (June) and 15.04% (July). Before production deployment, drop calendar-month features (*pdate_month*) and retrain/verify strictly on fully matured cohorts so the scorer does not rely on extraction timing.
-- **Single Circle & Short Window:** All transactions belong to a single telecom circle ('UPW') over roughly three summer months in 2016; seasonal and regional generalization remain untested.
-- **Data Dictionary Ambiguities:** As documented in Data_Description.xlsx, definitions for *rental30/90* and *fr_ma_rech30/90* carry upstream uncertainty, requiring domain confirmation with telecom engineering before production deployment.
-- **Repeat-Borrower Overlap & Reject Inference:** Multiple rows share the same *msisdn* across dates. Future validation should add **GroupKFold / out-of-time validation** to measure cold-start subscriber performance separately from repeat borrowers. Unfunded (rejected) applications are unobserved.
-- **External Context Absent:** Macroeconomic shocks, competitor promotions, handset type, and local income proxy variables are not included in the current extract.
+- August 2016 (40,674 rows, 19.4% of the file) shows **0.00% defaults** compared with 15.95% in June and 15.04% in July. Drop *pdate_month* and re-validate strictly on matured June–July data before shipping this to production.
+- Every record comes from one telecom circle ('UPW') over less than three months in 2016, so seasonal and regional behavior is untested.
+- Data_Description.xlsx flags ambiguous definitions for *rental30/90* and *fr_ma_rech30/90*; confirm how upstream ETL computes them.
+- Repeat subscribers (*msisdn*) appear across multiple rows. A subscriber-grouped or out-of-time split is still needed to measure cold-start borrower accuracy separately, and rejected applicants aren't observed.
 
-### Recommended Future Steps
+### Next Steps
 
-- **Out-of-Time & Subscriber-Grouped Validation:** Validate strictly on future calendar weeks (e.g., train Jun–Jul, test Aug) and cold-start borrowers to confirm robustness against concept drift.
-- **Probability Calibration Refinement & Stacking:** Apply isotonic regression or Platt scaling on a dedicated calibration fold and evaluate a blended LightGBM + XGBoost + CatBoost ensemble.
-- **Explainability & Regulatory Compliance:** Integrate per-transaction **SHAP reason codes** so customer-facing rejection notices clearly state top behavioral factors (e.g., insufficient recent recharge activity).
-- **Dynamic Pricing & SMS Nudging Experiments:** Run A/B tests offering smaller starter loans or Day-3 SMS repayment reminders specifically to Medium-Risk borrowers (0.70–0.83) to expand safe financial inclusion.
-- **Real-Time Scoring API & Monitoring:** Deploy **outputs/best_model.joblib** behind a low-latency scoring API monitoring Population Stability Index (PSI), calibration drift, and weekly default rates.
+- Audit the August 2016 label gap with data engineering and rerun training without calendar-month features.
+- Add out-of-time validation (train June, test July) plus a GroupKFold check on *msisdn*.
+- Test isotonic or Platt calibration on a separate holdout slice, and try blending XGBoost + LightGBM.
+- Attach per-prediction SHAP reason codes so decline messages explain the main driver (like low recent recharge count).
+- Serve **outputs/best_model.joblib** behind a scoring endpoint and monitor weekly PSI, calibration drift, and actual default rates.
